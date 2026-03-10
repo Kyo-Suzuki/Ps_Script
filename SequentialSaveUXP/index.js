@@ -588,7 +588,6 @@ document.addEventListener("DOMContentLoaded", () => {
     if (btnOk) {
         btnOk.addEventListener("click", (e) => {
             e.preventDefault();
-            // 保存に必要な情報をグローバルにセットし、ダイアログを「save」で閉じる
             const finalName = previewFilename ? previewFilename.textContent.trim() : "";
             if (!finalName || finalName === "..." || finalName === ".psd") {
                 app.showAlert("ファイル名が不正です。");
@@ -599,11 +598,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            // [ADD] 重複チェック
+            // [ADD] 重複チェックと確認
             const isDuplicate = cachedProcessedFiles.some(f => f.name.toLowerCase() === finalName.toLowerCase());
             if (isDuplicate) {
-                app.showAlert(`既に同一名のファイルが存在します：\n${finalName}\n\n上書きする場合は「同名保存」ボタンを使用してください。`);
-                return; // ダイアログを閉じずに中断
+                // UXPのwindow.confirmで「はい/いいえ」を確認
+                const res = confirm(`ファイル "${finalName}" は既に存在します。\n上書きしますか？`);
+                if (!res) return; // 「いいえ」なら中断（ダイアログは閉じない）
             }
 
             pendingSave = {
@@ -616,18 +616,35 @@ document.addEventListener("DOMContentLoaded", () => {
             document.getElementById("main-dialog").close("save");
         });
     }
+
     if (btnOverwrite) {
         btnOverwrite.addEventListener("click", (e) => {
             e.preventDefault();
-            const finalName = previewFilename ? previewFilename.textContent.trim() : "";
-            if (!finalName || finalName === "..." || finalName === ".psd") {
-                app.showAlert("ファイル名が不正です。");
+
+            if (!app.documents.length) {
+                app.showAlert("開かれているドキュメントがありません。");
                 return;
             }
             if (!currentFolderEntry) {
-                app.showAlert("保存先のフォルダが指定されていません！");
+                app.showAlert("保存先のフォルダが指定されていません。");
                 return;
             }
+
+            // [FIX] 開いているドキュメントの「現在の名前」を取得
+            const docName = app.activeDocument.name;
+            const finalName = docName.toLowerCase().endsWith(".psd") ? docName : docName + ".psd";
+
+            // 重複チェック（確認）
+            const isDuplicate = cachedProcessedFiles.some(f => f.name.toLowerCase() === finalName.toLowerCase());
+            if (isDuplicate) {
+                const res = confirm(`現在のドキュメント名 "${finalName}" で上書き保存しますか？`);
+                if (!res) return;
+            } else {
+                // 重複がなくても一応確認（問答無用と言いつつ、場所が違う場合の確認）
+                const res = confirm(`現在のフォルダに "${finalName}" として保存しますか？`);
+                if (!res) return;
+            }
+
             pendingSave = {
                 folderEntry: currentFolderEntry,
                 fileName: finalName,
