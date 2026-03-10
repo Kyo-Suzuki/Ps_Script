@@ -84,12 +84,18 @@ entrypoints.setup({
             const dialog = document.getElementById("main-dialog");
             if (!dialog) return;
 
+            // 開く前に最新の状態でリスト等を初期化
+            if (typeof window.triggerInitialSetup === "function") {
+                await window.triggerInitialSetup();
+            }
+
             const result = await dialog.showModal();
             console.log("[ENTRY] Dialog closed with result:", result);
 
-            // ダイアログが 'save' で閉じられた場合のみ保存を実行
             if (result === "save") {
+                // ダイアログの外で保存を実行
                 await doSaveAfterDialog();
+                // 保存が終わったら終了（勝手に開き直さない）
             }
         }
     }
@@ -286,11 +292,20 @@ document.addEventListener("DOMContentLoaded", () => {
         checkAuto.addEventListener("change", () => { autoFillSequence(); updatePreview(); });
     }
 
-    // 初期化：描画待ち＆履歴読み込み
-    setTimeout(() => {
-        loadHistory();
+    // 再表示時などに外部から初期化するための関数をグローバルに登録
+    window.triggerInitialSetup = async () => {
+        // 現在のフォルダが設定されている場合はリストを更新
+        if (currentFolderEntry) {
+            await updateFileList(currentFolderEntry);
+        }
         autoFillSequence();
         updatePreview();
+    };
+
+    // 初期化：描画待ち＆履歴読み込み
+    setTimeout(async () => {
+        loadHistory();
+        await window.triggerInitialSetup();
     }, 50);
 
     // ====== 参照ボタン ======
@@ -583,6 +598,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 app.showAlert("保存先のフォルダが指定されていません！");
                 return;
             }
+
+            // [ADD] 重複チェック
+            const isDuplicate = cachedProcessedFiles.some(f => f.name.toLowerCase() === finalName.toLowerCase());
+            if (isDuplicate) {
+                app.showAlert(`既に同一名のファイルが存在します：\n${finalName}\n\n上書きする場合は「同名保存」ボタンを使用してください。`);
+                return; // ダイアログを閉じずに中断
+            }
+
             pendingSave = {
                 folderEntry: currentFolderEntry,
                 fileName: finalName,
