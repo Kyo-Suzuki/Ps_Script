@@ -47,9 +47,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnCancel = document.getElementById("btn-cancel");
     const btnOk = document.getElementById("btn-ok");
     const btnBrowse = document.getElementById("btn-browse");
+    const btnCurrentFolder = document.getElementById("btn-current-folder");
+    const btnUpFolder = document.getElementById("btn-up-folder");
+    const btnSort = document.getElementById("btn-sort");
+    const btnRefresh = document.getElementById("btn-refresh");
+    const btnRename = document.getElementById("btn-rename");
+    const btnDelete = document.getElementById("btn-delete");
+    const btnClearHistory = document.getElementById("btn-clear-history");
+    const btnOverwrite = document.getElementById("btn-overwrite");
 
-    // パース済みファイルキャッシュ
+    // パース済みファイルキャッシュと状態管理
     let cachedProcessedFiles = [];
+    let currentFolderEntry = null;
+    let isSortDescending = true; // デフォルトは降順
 
     // ====== 桁数取得（ネイティブselect） ======
     const getDigits = () => {
@@ -125,6 +135,7 @@ document.addEventListener("DOMContentLoaded", () => {
             try {
                 const folder = await fs.getFolder();
                 if (!folder) return;
+                currentFolderEntry = folder;
                 if (folderPathInput) setFieldValue(folderPathInput, folder.nativePath);
                 await updateFileList(folder);
             } catch (err) {
@@ -132,6 +143,65 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         });
     }
+
+    // ====== 現在のフォルダへボタン ======
+    if (btnCurrentFolder) {
+        btnCurrentFolder.addEventListener("click", async () => {
+            try {
+                if (!app.documents.length) {
+                    app.showAlert("ドキュメントが開かれていません。");
+                    return;
+                }
+                const docPath = app.activeDocument.path;
+                if (!docPath) {
+                    app.showAlert("ドキュメントがまだ保存されていません。");
+                    return;
+                }
+                // UXP API でネイティブパスからフォルダEntryを取得 (OSネイティブパスを投げる)
+                // ※権限周りで直接取得できない場合があるため、その時はアラートにする
+                try {
+                    // 親フォルダのパス (単純な文字列処理)
+                    const isWin = docPath.indexOf("\\") > -1;
+                    const sep = isWin ? "\\" : "/";
+                    const folderPath = docPath.substring(0, docPath.lastIndexOf(sep));
+                    const folder = await fs.getEntryWithUrl(isWin ? `file://${folderPath.replace(/\\/g, "/")}` : folderPath);
+                    if (folder && folder.isFolder) {
+                        currentFolderEntry = folder;
+                        if (folderPathInput) setFieldValue(folderPathInput, folderPath);
+                        await updateFileList(folder);
+                    }
+                } catch (e) {
+                    app.showAlert("現在のフォルダへのアクセス権限がないか、取得に失敗しました。\n" + e.message);
+                }
+            } catch (err) {
+                app.showAlert("エラー: " + err);
+            }
+        });
+    }
+
+    // ====== 更新ボタン ======
+    if (btnRefresh) {
+        btnRefresh.addEventListener("click", async () => {
+            if (currentFolderEntry) {
+                await updateFileList(currentFolderEntry);
+            } else {
+                app.showAlert("フォルダが選択されていません。");
+            }
+        });
+    }
+
+    // ====== ソート切り替えボタン ======
+    if (btnSort) {
+        btnSort.addEventListener("click", () => {
+            if (!cachedProcessedFiles.length) return;
+            isSortDescending = !isSortDescending;
+            btnSort.textContent = isSortDescending ? "↓ 降順" : "↑ 昇順";
+            // 再描画
+            if (currentFolderEntry) updateFileList(currentFolderEntry);
+        });
+    }
+
+    // TODO: リネーム、削除、１つ上のフォルダへ、同名保存、などは順次実装予定
 
     // ====== ファイルリスト更新 ======
     async function updateFileList(folder) {
@@ -145,7 +215,12 @@ document.addEventListener("DOMContentLoaded", () => {
             }));
 
             cachedProcessedFiles = processedFiles;
-            const sortedFiles = performThreeStageSort(processedFiles);
+            let sortedFiles = performThreeStageSort(processedFiles);
+
+            // 昇順・降順の切り替え
+            if (!isSortDescending) {
+                sortedFiles = sortedFiles.reverse();
+            }
 
             const fileListEl = document.getElementById("file-list");
             if (!fileListEl) return;
