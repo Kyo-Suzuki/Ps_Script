@@ -158,11 +158,23 @@ document.addEventListener("DOMContentLoaded", () => {
                 div.addEventListener("click", () => {
                     document.querySelectorAll(".file-item").forEach(el => el.classList.remove("selected"));
                     div.classList.add("selected");
-                    // クリック時も setAttribute で確実に描画
+
+                    // 接頭辞とグループをセット
                     if (inputPrefix) setFieldValue(inputPrefix, item.components.prefix);
+                    if (inputGroup) setFieldValue(inputGroup, item.components.group);
+
+                    // シングルクリック：その接頭辞における「次の最大連番」を算出してセット
+                    const digits = getDigits();
+                    const nextInfo = getNextSequentialInfo(cachedProcessedFiles, item.components.prefix, digits);
+                    if (inputSeqNum) setFieldValue(inputSeqNum, nextInfo.nextNumber);
+
+                    updatePreview();
+                });
+
+                div.addEventListener("dblclick", () => {
+                    // ダブルクリック：クリックしたファイルと「全く同じ連番」をセット (同名・枝番追加用)
                     const seqRaw = parseInt(item.components.seqNum, 10);
                     if (inputSeqNum) setFieldValue(inputSeqNum, isNaN(seqRaw) ? item.components.seqNum : seqRaw);
-                    if (inputGroup) setFieldValue(inputGroup, item.components.group);
                     updatePreview();
                 });
                 fileListEl.appendChild(div);

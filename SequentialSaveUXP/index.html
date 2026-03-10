@@ -81,24 +81,11 @@
             color: #ddd;
         }
 
-        /* ネイティブ select をダークテーマに合わせる */
+        /* ネイティブ select はUXP標準のデザインに任せる（二重枠線の防止） */
         select.dark-select {
-            background-color: #3a3a3a;
-            color: #E0E0E0;
-            border: 1px solid #555;
-            border-radius: 4px;
-            padding: 4px 6px;
             font-size: 12px;
-            outline: none;
             cursor: pointer;
-        }
-
-        select.dark-select:hover {
-            border-color: #888;
-        }
-
-        select.dark-select:focus {
-            border-color: #4DA1FF;
+            height: 24px;
         }
     </style>
 </head>
@@ -177,14 +164,14 @@
                 </div>
                 <!-- 履歴と自動チェックボックス行 -->
                 <div class="row" style="margin-top: 5px;">
-                    <sp-picker id="dropdown-prefix-history" style="width: 180px;">
-                        <sp-menu><sp-menu-item value="">(空白)</sp-menu-item></sp-menu>
-                    </sp-picker>
+                    <select id="dropdown-prefix-history" class="dark-select" style="width: 180px;">
+                        <option value="">(履歴なし)</option>
+                    </select>
                     <sp-checkbox id="check-auto" checked style="width: 60px;">自動</sp-checkbox>
                     <div style="width: 15px;"></div>
-                    <sp-picker id="dropdown-group-history" style="width: 180px;">
-                        <sp-menu><sp-menu-item value="">(空白)</sp-menu-item></sp-menu>
-                    </sp-picker>
+                    <select id="dropdown-group-history" class="dark-select" style="width: 180px;">
+                        <option value="">(履歴なし)</option>
+                    </select>
                 </div>
                 <!-- 桁数行 -->
                 <div class="row" style="margin-top: 5px; align-items: center;">
@@ -224,13 +211,10 @@
 
             <!-- コントロールボタン群 -->
             <div class="row" style="justify-content: center; margin-top: 15px; gap: 15px;">
-                <sp-button id="btn-ok" variant="secondary" style="width: 80px; border-radius: 20px;">OK</sp-button>
-                <sp-button id="btn-cancel" variant="secondary"
-                    style="width: 80px; border-radius: 20px;">キャンセル</sp-button>
-                <sp-button id="btn-clear-history" variant="secondary"
-                    style="width: 100px; border-radius: 20px;">履歴を消去</sp-button>
-                <sp-button id="btn-overwrite" variant="secondary"
-                    style="width: 100px; border-radius: 20px;">同名保存</sp-button>
+                <sp-button id="btn-ok" variant="secondary" style="width: 80px;">OK</sp-button>
+                <sp-button id="btn-cancel" variant="secondary" style="width: 80px;">キャンセル</sp-button>
+                <sp-button id="btn-clear-history" variant="secondary" style="width: 100px;">履歴を消去</sp-button>
+                <sp-button id="btn-overwrite" variant="secondary" style="width: 100px;">同名保存</sp-button>
             </div>
 
         </form>
