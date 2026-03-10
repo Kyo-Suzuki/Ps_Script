@@ -106,6 +106,91 @@ document.addEventListener("DOMContentLoaded", () => {
         updatePreview();
     };
 
+    // ====== 履歴機能（localStorageを使用） ======
+    const HISTORY_KEY_PREFIX = "seqSave_prefixHistory";
+    const HISTORY_KEY_GROUP = "seqSave_groupHistory";
+    const dropdownPrefixHistory = document.getElementById("dropdown-prefix-history");
+    const dropdownGroupHistory = document.getElementById("dropdown-group-history");
+
+    const loadHistory = () => {
+        try {
+            const prefixStr = localStorage.getItem(HISTORY_KEY_PREFIX);
+            const groupStr = localStorage.getItem(HISTORY_KEY_GROUP);
+            const prefixes = prefixStr ? JSON.parse(prefixStr) : [];
+            const groups = groupStr ? JSON.parse(groupStr) : [];
+
+            // セレクトボックスの再構築
+            if (dropdownPrefixHistory) {
+                dropdownPrefixHistory.innerHTML = '<option value="">(履歴なし)</option>';
+                prefixes.forEach(p => {
+                    const opt = document.createElement("option");
+                    opt.value = opt.textContent = p;
+                    dropdownPrefixHistory.appendChild(opt);
+                });
+            }
+            if (dropdownGroupHistory) {
+                dropdownGroupHistory.innerHTML = '<option value="">(履歴なし)</option>';
+                groups.forEach(g => {
+                    const opt = document.createElement("option");
+                    opt.value = opt.textContent = g;
+                    dropdownGroupHistory.appendChild(opt);
+                });
+            }
+        } catch (e) {
+            console.error("履歴の読み込みエラー", e);
+        }
+    };
+
+    const saveHistory = (prefix, group) => {
+        try {
+            if (prefix) {
+                let prefixes = JSON.parse(localStorage.getItem(HISTORY_KEY_PREFIX) || "[]");
+                if (!prefixes.includes(prefix)) prefixes.unshift(prefix);
+                if (prefixes.length > 10) prefixes.pop(); // 最新10件
+                localStorage.setItem(HISTORY_KEY_PREFIX, JSON.stringify(prefixes));
+            }
+            if (group) {
+                let groups = JSON.parse(localStorage.getItem(HISTORY_KEY_GROUP) || "[]");
+                if (!groups.includes(group)) groups.unshift(group);
+                if (groups.length > 10) groups.pop(); // 最新10件
+                localStorage.setItem(HISTORY_KEY_GROUP, JSON.stringify(groups));
+            }
+            loadHistory();
+        } catch (e) {
+            console.error("履歴の保存エラー", e);
+        }
+    };
+
+    // 履歴ドロップダウン変化時
+    if (dropdownPrefixHistory) {
+        dropdownPrefixHistory.addEventListener("change", () => {
+            const val = getSelectValue(dropdownPrefixHistory, "");
+            if (val && inputPrefix) {
+                setFieldValue(inputPrefix, val);
+                autoFillSequence();
+                updatePreview();
+            }
+        });
+    }
+    if (dropdownGroupHistory) {
+        dropdownGroupHistory.addEventListener("change", () => {
+            const val = getSelectValue(dropdownGroupHistory, "");
+            if (val && inputGroup) {
+                setFieldValue(inputGroup, val);
+                updatePreview();
+            }
+        });
+    }
+
+    if (btnClearHistory) {
+        btnClearHistory.addEventListener("click", () => {
+            localStorage.removeItem(HISTORY_KEY_PREFIX);
+            localStorage.removeItem(HISTORY_KEY_GROUP);
+            loadHistory();
+            app.showAlert("履歴を消去しました。");
+        });
+    }
+
     // ====== イベントリスナー ======
     if (inputPrefix) {
         inputPrefix.addEventListener("input", () => { autoFillSequence(); updatePreview(); });
@@ -122,9 +207,9 @@ document.addEventListener("DOMContentLoaded", () => {
         checkAuto.addEventListener("change", () => { autoFillSequence(); updatePreview(); });
     }
 
-    // 初期化：sp-pickerの描画完了を待ってから実行
-    // UXPのカスタム要素は DOMContentLoaded直後はまだ初期化中のことがある
+    // 初期化：描画待ち＆履歴読み込み
     setTimeout(() => {
+        loadHistory();
         autoFillSequence();
         updatePreview();
     }, 50);
@@ -140,6 +225,36 @@ document.addEventListener("DOMContentLoaded", () => {
                 await updateFileList(folder);
             } catch (err) {
                 app.showAlert("フォルダ選択エラー: " + err);
+            }
+        });
+    }
+
+    // ====== 上のフォルダへボタン ======
+    if (btnUpFolder) {
+        btnUpFolder.addEventListener("click", async () => {
+            try {
+                if (!currentFolderEntry) {
+                    app.showAlert("現在のフォルダが設定されていません。");
+                    return;
+                }
+                const path = currentFolderEntry.nativePath;
+                const isWin = path.indexOf("\\") > -1;
+                const sep = isWin ? "\\" : "/";
+                const parentPath = path.substring(0, path.lastIndexOf(sep));
+
+                if (!parentPath || parentPath === path || !parentPath.includes(sep)) {
+                    app.showAlert("これ以上上の階層には移動できません。");
+                    return;
+                }
+
+                const parentFolder = await fs.getEntryWithUrl(isWin ? `file://${parentPath.replace(/\\/g, "/")}` : parentPath);
+                if (parentFolder && parentFolder.isFolder) {
+                    currentFolderEntry = parentFolder;
+                    if (folderPathInput) setFieldValue(folderPathInput, parentPath);
+                    await updateFileList(parentFolder);
+                }
+            } catch (err) {
+                app.showAlert("一つ上のフォルダへのアクセス権限がないか、移動に失敗しました。\n" + err.message);
             }
         });
     }
@@ -265,7 +380,49 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     }
 
-    // ====== ボタン ======
+    // ====== 保存処理 (コア) ======
+    async function executeSave(isOverwrite = false) {
+        try {
+            if (!app.documents.length) {
+                app.showAlert("保存するドキュメントが開かれていません！");
+                return;
+            }
+            if (!currentFolderEntry) {
+                app.showAlert("保存先のフォルダが指定されていません！");
+                return;
+            }
+
+            const doc = app.activeDocument;
+            const finalName = previewFilename ? previewFilename.textContent : "";
+            if (!finalName || finalName === "...") {
+                app.showAlert("ファイル名が不正です。");
+                return;
+            }
+
+            // 新規ファイルエントリを作成（あるいは取得）
+            const fileEntry = await currentFolderEntry.createEntry(finalName, { overwrite: true });
+
+            // PSDとして保存
+            await doc.saveAs.psd(fileEntry, {
+                embedColorProfile: true,
+                maximizeCompatibility: true
+            });
+
+            // 履歴に記憶
+            const prefix = inputPrefix ? inputPrefix.value : "";
+            const group = inputGroup ? inputGroup.value : "";
+            saveHistory(prefix, group);
+
+            // リストを更新
+            await updateFileList(currentFolderEntry);
+
+            app.showAlert(`保存が完了しました。\n${finalName}`);
+        } catch (e) {
+            console.error("保存処理中にエラー", e);
+            app.showAlert("保存に失敗しました。\n" + e.message);
+        }
+    }
+
     if (btnCancel) {
         btnCancel.addEventListener("click", () => {
             document.getElementById("main-dialog").close();
@@ -273,7 +430,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (btnOk) {
         btnOk.addEventListener("click", () => {
-            app.showAlert("保存処理を実行します...\nファイル名: " + (previewFilename ? previewFilename.textContent : ""));
+            executeSave(false);
+        });
+    }
+    if (btnOverwrite) {
+        btnOverwrite.addEventListener("click", () => {
+            executeSave(true); // TODO: 必要に応じて上書き時の警告ロジックなどを分岐
         });
     }
 });
