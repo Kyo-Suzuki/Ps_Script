@@ -87,6 +87,34 @@
             cursor: pointer;
             height: 24px;
         }
+
+        /* 確認用カスタムダイアログ */
+        #confirm-dialog {
+            background-color: #3c3c3c;
+            color: #eee;
+            border: 1px solid #666;
+            border-radius: 4px;
+            padding: 20px;
+            width: 300px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+        }
+
+        #confirm-dialog h2 {
+            font-size: 14px;
+            margin-top: 0;
+        }
+
+        #confirm-dialog p {
+            font-size: 12px;
+            margin: 15px 0;
+            line-height: 1.4;
+        }
+
+        .confirm-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
     </style>
 </head>
 
@@ -218,6 +246,17 @@
             </div>
 
         </form>
+    </dialog>
+
+    <!-- 確認用カスタムダイアログ -->
+    <dialog id="confirm-dialog"
+        style="background-color: #3c3c3c; color: #eee; border: 1px solid #666; border-radius: 4px; padding: 20px; width: 330px;">
+        <h2 style="font-size: 14px; margin-top: 0;">確認</h2>
+        <p id="confirm-msg" style="font-size: 13px; margin: 15px 0; line-height: 1.5; white-space: pre-wrap;"></p>
+        <div style="display: flex; justify-content: flex-end; gap: 10px;">
+            <sp-button id="btn-confirm-no" variant="secondary" quiet>いいえ</sp-button>
+            <sp-button id="btn-confirm-yes" variant="cta">はい</sp-button>
+        </div>
     </dialog>
 
     <script src="index.js"></script>

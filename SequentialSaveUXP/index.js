@@ -93,9 +93,10 @@ entrypoints.setup({
             console.log("[ENTRY] Dialog closed with result:", result);
 
             if (result === "save") {
+                // ダイアログが完全に消えて、PhotoshopがUI待ちから解放されるのを100msだけ待つ
+                await new Promise(r => setTimeout(r, 150));
                 // ダイアログの外で保存を実行
                 await doSaveAfterDialog();
-                // 保存が終わったら終了（勝手に開き直さない）
             }
         }
     }
@@ -140,6 +141,45 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnDelete = document.getElementById("btn-delete");
     const btnClearHistory = document.getElementById("btn-clear-history");
     const btnOverwrite = document.getElementById("btn-overwrite");
+
+    // 確認ダイアログ用
+    const confirmDialog = document.getElementById("confirm-dialog");
+    const confirmMsg = document.getElementById("confirm-msg");
+    const btnConfirmYes = document.getElementById("btn-confirm-yes");
+    const btnConfirmNo = document.getElementById("btn-confirm-no");
+
+    /**
+     * UXPにはwindow.confirmがないため、自作ダイアログで確認
+     * @param {string} msg 
+     * @returns {Promise<boolean>}
+     */
+    async function showConfirmDialog(msg) {
+        return new Promise((resolve) => {
+            confirmMsg.textContent = msg;
+
+            const handleYes = () => {
+                cleanup();
+                confirmDialog.close();
+                // ダイアログが完全に閉じるのを待ってから「はい」を返す
+                setTimeout(() => resolve(true), 150);
+            };
+            const handleNo = () => {
+                cleanup();
+                confirmDialog.close();
+                // 閉じてから「いいえ」を返す
+                setTimeout(() => resolve(false), 150);
+            };
+            const cleanup = () => {
+                btnConfirmYes.removeEventListener("click", handleYes);
+                btnConfirmNo.removeEventListener("click", handleNo);
+            };
+
+            btnConfirmYes.addEventListener("click", handleYes);
+            btnConfirmNo.addEventListener("click", handleNo);
+
+            confirmDialog.showModal();
+        });
+    }
 
     // パース済みファイルキャッシュと状態管理
     let cachedProcessedFiles = [];
@@ -586,7 +626,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
     if (btnOk) {
-        btnOk.addEventListener("click", (e) => {
+        btnOk.addEventListener("click", async (e) => {
             e.preventDefault();
             const finalName = previewFilename ? previewFilename.textContent.trim() : "";
             if (!finalName || finalName === "..." || finalName === ".psd") {
@@ -601,9 +641,9 @@ document.addEventListener("DOMContentLoaded", () => {
             // [ADD] 重複チェックと確認
             const isDuplicate = cachedProcessedFiles.some(f => f.name.toLowerCase() === finalName.toLowerCase());
             if (isDuplicate) {
-                // UXPのwindow.confirmで「はい/いいえ」を確認
-                const res = confirm(`ファイル "${finalName}" は既に存在します。\n上書きしますか？`);
-                if (!res) return; // 「いいえ」なら中断（ダイアログは閉じない）
+                // カスタムダイアログで確認
+                const res = await showConfirmDialog(`ファイル "${finalName}" は既に存在します。\n上書きしますか？`);
+                if (!res) return;
             }
 
             pendingSave = {
@@ -618,7 +658,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (btnOverwrite) {
-        btnOverwrite.addEventListener("click", (e) => {
+        btnOverwrite.addEventListener("click", async (e) => {
             e.preventDefault();
 
             if (!app.documents.length) {
@@ -637,11 +677,11 @@ document.addEventListener("DOMContentLoaded", () => {
             // 重複チェック（確認）
             const isDuplicate = cachedProcessedFiles.some(f => f.name.toLowerCase() === finalName.toLowerCase());
             if (isDuplicate) {
-                const res = confirm(`現在のドキュメント名 "${finalName}" で上書き保存しますか？`);
+                const res = await showConfirmDialog(`現在のドキュメント名 "${finalName}" で上書き保存しますか？`);
                 if (!res) return;
             } else {
-                // 重複がなくても一応確認（問答無用と言いつつ、場所が違う場合の確認）
-                const res = confirm(`現在のフォルダに "${finalName}" として保存しますか？`);
+                // 重複がなくても一応確認
+                const res = await showConfirmDialog(`現在のフォルダに "${finalName}" として保存しますか？`);
                 if (!res) return;
             }
 
