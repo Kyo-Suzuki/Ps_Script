@@ -11,18 +11,20 @@
             background-color: #323232;
         }
 
-        .container {
+        .dialog-container {
             display: flex;
             flex-direction: column;
-            gap: 15px;
+            gap: 10px;
             padding: 15px;
+            width: 700px;
+            height: 650px;
         }
 
         .row {
             display: flex;
             flex-direction: row;
             align-items: center;
-            gap: 10px;
+            gap: 5px;
         }
 
         .column {
@@ -31,10 +33,38 @@
             gap: 5px;
         }
 
+        .panel {
+            border: 1px solid #444;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 0;
+            background-color: transparent;
+        }
+
+        legend {
+            color: #ccc;
+            padding: 0 5px;
+            font-size: 11px;
+        }
+
+        .file-list-container {
+            border: 1px solid #333;
+            background-color: #2F2F2F;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .file-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
         .file-item {
-            padding: 4px;
+            padding: 4px 8px;
             cursor: pointer;
-            border-bottom: 1px solid #444;
+            font-size: 12px;
+            color: #ccc;
         }
 
         .file-item:hover {
@@ -42,58 +72,146 @@
         }
 
         .file-item.selected {
-            background-color: #1a5cff;
+            background-color: #0058D0;
+            color: white;
+        }
+
+        sp-label {
+            font-size: 11px;
+            color: #ddd;
         }
     </style>
 </head>
 
 <body>
     <dialog id="main-dialog">
-        <form method="dialog" class="container" style="width: 500px;">
-            <sp-heading size="M">Sequential Save UXP</sp-heading>
+        <form method="dialog" class="dialog-container">
 
-            <!-- フォルダ選択部分 -->
-            <div class="row">
-                <sp-textfield id="folder-path" readonly value="未選択" style="flex-grow: 1;"></sp-textfield>
-                <sp-button id="btn-browse" variant="secondary">参照...</sp-button>
+            <!-- 保存先フォルダ -->
+            <fieldset class="panel">
+                <legend>保存先フォルダ</legend>
+                <div class="row">
+                    <sp-textfield id="folder-path" readonly value="E:\@User\Desktop\ps"
+                        style="flex-grow: 1;"></sp-textfield>
+                    <sp-button id="btn-current-folder" variant="secondary">現在のフォルダへ</sp-button>
+                    <sp-button id="btn-up-folder" variant="secondary">↑</sp-button>
+                    <sp-button id="btn-browse" variant="secondary">参照...</sp-button>
+                </div>
+            </fieldset>
+
+            <!-- フォルダ内のPSDファイル一覧 -->
+            <fieldset class="panel" style="flex-grow: 1; display: flex; flex-direction: column;">
+                <legend>フォルダ内のPSDファイル一覧</legend>
+                <div class="row" style="flex-grow: 1; align-items: stretch;">
+                    <div class="file-list-container" style="flex-grow: 1;">
+                        <ul id="file-list" class="file-list">
+                            <!-- JSで追加 -->
+                            <li class="file-item">zorikichi_0001.psd</li>
+                            <li class="file-item">Torikichi_015.psd</li>
+                            <li class="file-item">Torikichi_014.psd</li>
+                        </ul>
+                    </div>
+                    <div class="column" style="width: 80px; justify-content: flex-start;">
+                        <sp-button id="btn-sort" variant="secondary" style="width: 100%;">↓ 降順</sp-button>
+                        <sp-button id="btn-refresh" variant="secondary"
+                            style="width: 100%; margin-top: 10px;">更新</sp-button>
+                        <sp-button id="btn-rename" variant="secondary"
+                            style="width: 100%; margin-top: 10px;">リネーム</sp-button>
+                        <sp-button id="btn-delete" variant="secondary"
+                            style="width: 100%; margin-top: 10px;">削除</sp-button>
+                    </div>
+                </div>
+                <div class="row" style="margin-top: 5px; font-size: 11px; color: #aaa;">
+                    <div style="width: 150px;" id="text-total-count">総ファイル数: 0</div>
+                    <div id="text-prefix-count">同一接頭辞ファイル数: 0</div>
+                </div>
+            </fieldset>
+
+            <!-- 連番設定 -->
+            <fieldset class="panel">
+                <legend>連番設定</legend>
+                <!-- ラベル行 -->
+                <div class="row" style="margin-bottom: 2px;">
+                    <div style="width: 180px;"><sp-label>接頭辞:</sp-label></div>
+                    <div style="width: 60px;"><sp-label>連番:</sp-label></div>
+                    <div style="width: 15px;"><sp-label></sp-label></div>
+                    <div style="width: 180px;"><sp-label>グループ名:</sp-label></div>
+                    <div style="width: 180px;"><sp-label>枝番:</sp-label></div>
+                </div>
+                <!-- 入力行 -->
+                <div class="row">
+                    <sp-textfield id="input-prefix" style="width: 180px;"></sp-textfield>
+                    <sp-textfield id="input-seqnum" style="width: 60px;"></sp-textfield>
+                    <div style="width: 15px; text-align: center;">-</div>
+                    <sp-textfield id="input-group" style="width: 180px;"></sp-textfield>
+                    <div class="row" style="width: 180px; gap: 5px;">
+                        <sp-dropdown id="dropdown-separator" style="width: 50px;">
+                            <sp-menu>
+                                <sp-menu-item selected value="_">_</sp-menu-item>
+                                <sp-menu-item value="-">-</sp-menu-item>
+                                <sp-menu-item value="none">(なし)</sp-menu-item>
+                            </sp-menu>
+                        </sp-dropdown>
+                        <sp-textfield id="input-branch" style="flex-grow: 1;"></sp-textfield>
+                        <span>.psd</span>
+                    </div>
+                </div>
+                <!-- 履歴と自動チェックボックス行 -->
+                <div class="row" style="margin-top: 5px;">
+                    <sp-dropdown id="dropdown-prefix-history" style="width: 180px;">
+                        <sp-menu><sp-menu-item selected>(空白)</sp-menu-item></sp-menu>
+                    </sp-dropdown>
+                    <sp-checkbox id="check-auto" checked style="width: 60px;">自動</sp-checkbox>
+                    <div style="width: 15px;"></div>
+                    <sp-dropdown id="dropdown-group-history" style="width: 180px;">
+                        <sp-menu><sp-menu-item selected>(空白)</sp-menu-item></sp-menu>
+                    </sp-dropdown>
+                </div>
+                <!-- 桁数行 -->
+                <div class="row" style="margin-top: 5px; align-items: center;">
+                    <sp-label>桁数:</sp-label>
+                    <sp-dropdown id="dropdown-digits" style="width: 60px;">
+                        <sp-menu>
+                            <sp-menu-item value="1">1</sp-menu-item>
+                            <sp-menu-item value="2">2</sp-menu-item>
+                            <sp-menu-item value="3">3</sp-menu-item>
+                            <sp-menu-item selected value="4">4</sp-menu-item>
+                            <sp-menu-item value="5">5</sp-menu-item>
+                        </sp-menu>
+                    </sp-dropdown>
+                </div>
+            </fieldset>
+
+            <!-- 次の保存ファイル名 -->
+            <fieldset class="panel">
+                <legend>次の保存ファイル名</legend>
+                <div style="font-size: 13px; font-weight: normal; padding: 4px 8px; background-color: #2F2F2F; border: 1px solid #444; min-height: 20px;"
+                    id="preview-filename">
+                    ...
+                </div>
+            </fieldset>
+
+            <!-- 追加保存先 -->
+            <div style="margin-top: 5px;">
+                <sp-checkbox id="check-additional">指定した別のディレクトリにも保存する</sp-checkbox>
+                <div class="row" style="margin-top: 5px; padding-left: 20px;">
+                    <span style="font-size: 12px; width: 60px;">追加保存先:</span>
+                    <sp-textfield id="additional-folder-path" readonly disabled style="flex-grow: 1;"></sp-textfield>
+                    <sp-button id="btn-browse-additional" variant="secondary" disabled>参照...</sp-button>
+                </div>
             </div>
 
-            <!-- ファイル一覧リスト（仮配置） -->
-            <div class="file-list" id="file-list"
-                style="height: 200px; overflow-y: auto; border: 1px solid #555; padding: 5px; border-radius: 4px; background-color: #222;">
-                <!-- JSで動的に追加 -->
+            <!-- コントロールボタン群 -->
+            <div class="row" style="justify-content: center; margin-top: 15px; gap: 15px;">
+                <sp-button id="btn-ok" variant="secondary" style="width: 80px; border-radius: 20px;">OK</sp-button>
+                <sp-button id="btn-cancel" variant="secondary"
+                    style="width: 80px; border-radius: 20px;">キャンセル</sp-button>
+                <sp-button id="btn-clear-history" variant="secondary"
+                    style="width: 100px; border-radius: 20px;">履歴を消去</sp-button>
+                <sp-button id="btn-overwrite" variant="secondary"
+                    style="width: 100px; border-radius: 20px;">同名保存</sp-button>
             </div>
 
-            <!-- 連番設定エリア -->
-            <sp-body size="M">連番設定</sp-body>
-            <div class="row" style="gap: 5px;">
-                <div class="column" style="flex: 2;">
-                    <sp-label>接頭辞:</sp-label>
-                    <sp-textfield id="input-prefix" placeholder="Prefix"></sp-textfield>
-                </div>
-                <div class="column" style="flex: 1;">
-                    <sp-label>連番:</sp-label>
-                    <sp-textfield id="input-seqnum" placeholder="0001"></sp-textfield>
-                </div>
-                <div class="column" style="flex: 2;">
-                    <sp-label>グループ名:</sp-label>
-                    <sp-textfield id="input-group" placeholder="Group"></sp-textfield>
-                </div>
-                <div class="column" style="flex: 1;">
-                    <sp-label>枝番:</sp-label>
-                    <sp-textfield id="input-branch" placeholder="a"></sp-textfield>
-                </div>
-            </div>
-
-            <!-- 次のファイル名プレビュー -->
-            <sp-divider size="S"></sp-divider>
-            <sp-body size="S">次の保存ファイル名: <strong id="preview-filename">...</strong></sp-body>
-
-            <!-- フッター (ボタン群) -->
-            <div class="row" style="justify-content: flex-end; margin-top: 10px;">
-                <sp-button id="btn-close" variant="secondary">キャンセル</sp-button>
-                <sp-button id="btn-save" variant="cta">保存</sp-button>
-            </div>
         </form>
     </dialog>
 
