@@ -300,8 +300,34 @@ function performThreeStageSort(processedFiles) {
     return _sortIdenticalSequenceBlocks(preSortedFiles);
 }
 
+// 次の連番情報を算出するロジック
+function getNextSequentialInfo(files, currentPrefix, digits) {
+    let maxNumber = 0;
+    for (let i = 0; i < files.length; i++) {
+        let components = files[i].components;
+        if (components.prefix === currentPrefix && components.seqNum !== "") {
+            let currentFileNumber = parseInt(components.seqNum, 10);
+            if (!isNaN(currentFileNumber) && currentFileNumber > maxNumber) {
+                maxNumber = currentFileNumber;
+            }
+        }
+    }
+
+    let newNumber = maxNumber + 1;
+    let safeDigits = (isNaN(digits) || digits < 1) ? 1 : digits;
+    let actualNumLength = String(newNumber).length;
+    let finalDigits = Math.max(safeDigits, actualNumLength);
+    let paddedNumber = (Array(finalDigits + 1).join("0") + String(newNumber)).slice(-finalDigits);
+
+    return {
+        nextNumber: newNumber,
+        paddedNumber: paddedNumber
+    };
+}
+
 // CommonJS形式でエクスポート
 module.exports = {
     extractComponents,
-    performThreeStageSort
+    performThreeStageSort,
+    getNextSequentialInfo
 };

@@ -15,7 +15,7 @@ entrypoints.setup({
 
 // 各種イベントリスナーの設定
 document.addEventListener("DOMContentLoaded", () => {
-    // UI要素の取得
+    // UI要素の取得（桁数・自動チェックなどの追加取得）
     const folderPathInput = document.getElementById("folder-path");
     const inputPrefix = document.getElementById("input-prefix");
     const inputSeqNum = document.getElementById("input-seqnum");
@@ -26,10 +26,47 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnCancel = document.getElementById("btn-cancel");
     const btnOk = document.getElementById("btn-ok");
 
+    const checkAuto = document.getElementById("check-auto");
+    const dropdownDigits = document.getElementById("dropdown-digits");
+
+    // グローバルにパース済みファイルを保持する配列
+    let cachedProcessedFiles = [];
+
+    // 自動で連番を計算して埋める関数
+    const autoFillSequence = () => {
+        if (checkAuto && checkAuto.checked) {
+            const prefix = inputPrefix.value || "";
+            let digitsVal = 4;
+            if (dropdownDigits) {
+                const selectedEl = dropdownDigits.querySelector("sp-menu-item[selected]");
+                digitsVal = selectedEl ? parseInt(selectedEl.getAttribute("value"), 10) : 4;
+            }
+
+            const nextInfo = getNextSequentialInfo(cachedProcessedFiles, prefix, digitsVal);
+            inputSeqNum.value = nextInfo.paddedNumber;
+        }
+    };
+
     // プレビュー更新関数
     const updatePreview = () => {
         const prefix = inputPrefix.value || "";
-        const seq = inputSeqNum.value || "";
+
+        // 桁数パディング処理（手動入力時も桁数を合わせる）
+        let seq = inputSeqNum.value || "";
+        if (seq !== "" && !isNaN(parseInt(seq, 10))) {
+            let digitsVal = 4;
+            if (dropdownDigits) {
+                const selectedEl = dropdownDigits.querySelector("sp-menu-item[selected]") || dropdownDigits.querySelector("sp-menu-item");
+                digitsVal = selectedEl ? parseInt(selectedEl.getAttribute("value"), 10) : 4;
+            }
+            let actualNumLength = seq.replace(/^0+/, '').length || 1;
+            let finalDigits = Math.max(digitsVal, actualNumLength);
+            seq = (Array(finalDigits + 1).join("0") + parseInt(seq, 10)).slice(-finalDigits);
+            if (inputSeqNum.value !== seq) {
+                inputSeqNum.value = seq; // 入力欄自体もパディング済みに更新
+            }
+        }
+
         const group = inputGroup.value ? "_" + inputGroup.value : "";
 
         let branch = "";
@@ -44,18 +81,20 @@ document.addEventListener("DOMContentLoaded", () => {
         previewFilename.textContent = filename;
     };
 
-    // 入力イベントリスナーの設定
-    [inputPrefix, inputSeqNum, inputGroup, inputBranch].forEach(input => {
+    // プレフィックスの変更時に「自動連番」と「プレビュー」を更新
+    inputPrefix.addEventListener("input", () => {
+        autoFillSequence();
+        updatePreview();
+    });
+
+    [inputSeqNum, inputGroup, inputBranch].forEach(input => {
         input.addEventListener("input", updatePreview);
     });
 
     // ドロップダウンの変更検知
-    if (dropdownSeparator) {
-        dropdownSeparator.addEventListener("change", (e) => {
-            // Spectrum UIのDropdown変更時もプレビュー更新
-            updatePreview();
-        });
-    }
+    if (dropdownSeparator) dropdownSeparator.addEventListener("change", updatePreview);
+    if (dropdownDigits) dropdownDigits.addEventListener("change", () => { autoFillSequence(); updatePreview(); });
+    if (checkAuto) checkAuto.addEventListener("change", () => { autoFillSequence(); updatePreview(); });
 
     // 初期化として一度実行
     updatePreview();
@@ -63,7 +102,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // ファイルシステムとロジックの準備
     const { storage } = require("uxp");
     const fs = storage.localFileSystem;
-    const { extractComponents, performThreeStageSort } = require("./logic.js");
+    const { extractComponents, performThreeStageSort, getNextSequentialInfo } = require("./logic.js");
 
     // 参照ボタン処理
     const btnBrowse = document.getElementById("btn-browse");
@@ -96,6 +135,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 });
             }
 
+            // パース済みファイルをグローバルに保持
+            cachedProcessedFiles = processedFiles;
+
             // JSX由来の3段階ソートロジック
             let sortedFiles = performThreeStageSort(processedFiles);
 
@@ -126,6 +168,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 total++;
             });
             document.getElementById("text-total-count").textContent = `総ファイル数: ${total}`;
+
+            // ファイルを読み込んだ後、現在の接頭辞に対して連番を自動計算
+            autoFillSequence();
+            updatePreview();
 
         } catch (e) {
             console.error("ファイル読み込みエラー", e);
