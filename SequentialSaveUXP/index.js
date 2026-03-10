@@ -15,21 +15,49 @@ entrypoints.setup({
 
 // 各種イベントリスナーの設定
 document.addEventListener("DOMContentLoaded", () => {
-    // テストボタン
-    const btnTest = document.getElementById("btn-test");
-    if (btnTest) {
-        btnTest.addEventListener("click", () => {
-            const activeDoc = app.activeDocument;
-            const docInfo = activeDoc ? activeDoc.name : "開いているドキュメントがありません";
-            app.showAlert(`テスト成功！\nアクティブドキュメント: ${docInfo}`);
-        });
-    }
-
-    // 閉じるボタン (ダイアログ用)
+    // UI要素の取得
+    const folderPathInput = document.getElementById("folder-path");
+    const btnBrowse = document.getElementById("btn-browse");
+    const inputPrefix = document.getElementById("input-prefix");
+    const inputSeqNum = document.getElementById("input-seqnum");
+    const inputGroup = document.getElementById("input-group");
+    const inputBranch = document.getElementById("input-branch");
+    const previewFilename = document.getElementById("preview-filename");
     const btnClose = document.getElementById("btn-close");
-    if (btnClose) {
-        btnClose.addEventListener("click", () => {
-            document.getElementById("main-dialog").close();
-        });
-    }
+    const btnSave = document.getElementById("btn-save");
+
+    // プレビュー更新関数
+    const updatePreview = () => {
+        const prefix = inputPrefix.value || "";
+        const seq = inputSeqNum.value || "";
+        const group = inputGroup.value ? "_" + inputGroup.value : "";
+        const branch = inputBranch.value ? "_" + inputBranch.value : ""; // とりあえずアンダースコア区切り固定
+
+        const filename = `${prefix}${seq}${group}${branch}.psd`;
+        previewFilename.textContent = filename;
+    };
+
+    // 入力イベントリスナーの設定
+    [inputPrefix, inputSeqNum, inputGroup, inputBranch].forEach(input => {
+        input.addEventListener("input", updatePreview);
+    });
+
+    // 初期化として一度実行
+    updatePreview();
+
+    // フォルダ参照ボタン (モック: 今はダミーパスを入れるだけ)
+    btnBrowse.addEventListener("click", () => {
+        // 後で UXP の fs モジュールを使ってフォルダダイアログを開くよう実装します
+        folderPathInput.value = "C:/Sample/Folder/Path";
+    });
+
+    // 閉じるボタン
+    btnClose.addEventListener("click", () => {
+        document.getElementById("main-dialog").close();
+    });
+
+    // 保存ボタン (モック)
+    btnSave.addEventListener("click", () => {
+        app.showAlert("保存処理を実行します...\nファイル名: " + previewFilename.textContent);
+    });
 });

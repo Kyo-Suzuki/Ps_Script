@@ -11,25 +11,89 @@
             background-color: #323232;
         }
 
-        h2 {
-            color: #FFFFFF;
-        }
-
         .container {
             display: flex;
             flex-direction: column;
+            gap: 15px;
+            padding: 15px;
+        }
+
+        .row {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
             gap: 10px;
+        }
+
+        .column {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .file-item {
+            padding: 4px;
+            cursor: pointer;
+            border-bottom: 1px solid #444;
+        }
+
+        .file-item:hover {
+            background-color: #3b3b3b;
+        }
+
+        .file-item.selected {
+            background-color: #1a5cff;
         }
     </style>
 </head>
 
 <body>
     <dialog id="main-dialog">
-        <form method="dialog" class="container">
-            <h2>Sequential Save UXP</h2>
-            <p>UXPモーダルダイアログの表示に成功しました。</p>
-            <sp-button id="btn-test">テスト実行</sp-button>
-            <sp-button id="btn-close" variant="secondary">閉じる</sp-button>
+        <form method="dialog" class="container" style="width: 500px;">
+            <sp-heading size="M">Sequential Save UXP</sp-heading>
+
+            <!-- フォルダ選択部分 -->
+            <div class="row">
+                <sp-textfield id="folder-path" readonly value="未選択" style="flex-grow: 1;"></sp-textfield>
+                <sp-button id="btn-browse" variant="secondary">参照...</sp-button>
+            </div>
+
+            <!-- ファイル一覧リスト（仮配置） -->
+            <div class="file-list" id="file-list"
+                style="height: 200px; overflow-y: auto; border: 1px solid #555; padding: 5px; border-radius: 4px; background-color: #222;">
+                <!-- JSで動的に追加 -->
+            </div>
+
+            <!-- 連番設定エリア -->
+            <sp-body size="M">連番設定</sp-body>
+            <div class="row" style="gap: 5px;">
+                <div class="column" style="flex: 2;">
+                    <sp-label>接頭辞:</sp-label>
+                    <sp-textfield id="input-prefix" placeholder="Prefix"></sp-textfield>
+                </div>
+                <div class="column" style="flex: 1;">
+                    <sp-label>連番:</sp-label>
+                    <sp-textfield id="input-seqnum" placeholder="0001"></sp-textfield>
+                </div>
+                <div class="column" style="flex: 2;">
+                    <sp-label>グループ名:</sp-label>
+                    <sp-textfield id="input-group" placeholder="Group"></sp-textfield>
+                </div>
+                <div class="column" style="flex: 1;">
+                    <sp-label>枝番:</sp-label>
+                    <sp-textfield id="input-branch" placeholder="a"></sp-textfield>
+                </div>
+            </div>
+
+            <!-- 次のファイル名プレビュー -->
+            <sp-divider size="S"></sp-divider>
+            <sp-body size="S">次の保存ファイル名: <strong id="preview-filename">...</strong></sp-body>
+
+            <!-- フッター (ボタン群) -->
+            <div class="row" style="justify-content: flex-end; margin-top: 10px;">
+                <sp-button id="btn-close" variant="secondary">キャンセル</sp-button>
+                <sp-button id="btn-save" variant="cta">保存</sp-button>
+            </div>
         </form>
     </dialog>
 
