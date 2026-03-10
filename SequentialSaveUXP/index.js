@@ -247,7 +247,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     return;
                 }
 
-                const parentFolder = await fs.getEntryWithUrl(isWin ? `file://${parentPath.replace(/\\/g, "/")}` : parentPath);
+                // nativePath を直接渡す
+                const parentFolder = await fs.getEntryWithUrl(parentPath);
                 if (parentFolder && parentFolder.isFolder) {
                     currentFolderEntry = parentFolder;
                     if (folderPathInput) setFieldValue(folderPathInput, parentPath);
@@ -279,7 +280,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     const isWin = docPath.indexOf("\\") > -1;
                     const sep = isWin ? "\\" : "/";
                     const folderPath = docPath.substring(0, docPath.lastIndexOf(sep));
-                    const folder = await fs.getEntryWithUrl(isWin ? `file://${folderPath.replace(/\\/g, "/")}` : folderPath);
+                    // nativePath をそのまま getEntryWithUrl に渡すのがUXPの現在の仕様
+                    const folder = await fs.getEntryWithUrl(folderPath);
                     if (folder && folder.isFolder) {
                         currentFolderEntry = folder;
                         if (folderPathInput) setFieldValue(folderPathInput, folderPath);
