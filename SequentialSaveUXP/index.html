@@ -139,39 +139,39 @@
                     <div style="width: 180px;"><sp-label>グループ名:</sp-label></div>
                     <div style="width: 180px;"><sp-label>枝番:</sp-label></div>
                 </div>
-                <!-- 入力行 -->
+                <!-- 枝番区切り文字 picker -->
                 <div class="row">
                     <sp-textfield id="input-prefix" style="width: 180px;"></sp-textfield>
                     <sp-textfield id="input-seqnum" style="width: 60px;"></sp-textfield>
                     <div style="width: 15px; text-align: center;">-</div>
                     <sp-textfield id="input-group" style="width: 180px;"></sp-textfield>
                     <div class="row" style="width: 180px; gap: 5px;">
-                        <sp-dropdown id="dropdown-separator" style="width: 50px;">
+                        <sp-picker id="dropdown-separator" style="width: 50px;" value="_">
                             <sp-menu>
-                                <sp-menu-item selected value="_">_</sp-menu-item>
+                                <sp-menu-item value="_" selected>_</sp-menu-item>
                                 <sp-menu-item value="-">-</sp-menu-item>
                                 <sp-menu-item value="none">(なし)</sp-menu-item>
                             </sp-menu>
-                        </sp-dropdown>
+                        </sp-picker>
                         <sp-textfield id="input-branch" style="flex-grow: 1;"></sp-textfield>
                         <span>.psd</span>
                     </div>
                 </div>
                 <!-- 履歴と自動チェックボックス行 -->
                 <div class="row" style="margin-top: 5px;">
-                    <sp-dropdown id="dropdown-prefix-history" style="width: 180px;">
-                        <sp-menu><sp-menu-item selected>(空白)</sp-menu-item></sp-menu>
-                    </sp-dropdown>
+                    <sp-picker id="dropdown-prefix-history" style="width: 180px;">
+                        <sp-menu><sp-menu-item value="">(空白)</sp-menu-item></sp-menu>
+                    </sp-picker>
                     <sp-checkbox id="check-auto" checked style="width: 60px;">自動</sp-checkbox>
                     <div style="width: 15px;"></div>
-                    <sp-dropdown id="dropdown-group-history" style="width: 180px;">
-                        <sp-menu><sp-menu-item selected>(空白)</sp-menu-item></sp-menu>
-                    </sp-dropdown>
+                    <sp-picker id="dropdown-group-history" style="width: 180px;">
+                        <sp-menu><sp-menu-item value="">(空白)</sp-menu-item></sp-menu>
+                    </sp-picker>
                 </div>
                 <!-- 桁数行 -->
                 <div class="row" style="margin-top: 5px; align-items: center;">
                     <sp-label>桁数:</sp-label>
-                    <sp-dropdown id="dropdown-digits" style="width: 80px;" value="4">
+                    <sp-picker id="dropdown-digits" style="width: 80px;" value="4">
                         <sp-menu>
                             <sp-menu-item value="1">1</sp-menu-item>
                             <sp-menu-item value="2">2</sp-menu-item>
@@ -183,7 +183,7 @@
                             <sp-menu-item value="8">8</sp-menu-item>
                             <sp-menu-item value="9">9</sp-menu-item>
                         </sp-menu>
-                    </sp-dropdown>
+                    </sp-picker>
                 </div>
             </fieldset>
 
