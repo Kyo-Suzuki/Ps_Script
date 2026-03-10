@@ -43,7 +43,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             const nextInfo = getNextSequentialInfo(cachedProcessedFiles, prefix, digitsVal);
-            inputSeqNum.value = nextInfo.paddedNumber;
+            inputSeqNum.value = nextInfo.nextNumber; // 入力欄には「ゼロ埋めしない純粋な数字」を入れる
         }
     };
 
@@ -51,20 +51,18 @@ document.addEventListener("DOMContentLoaded", () => {
     const updatePreview = () => {
         const prefix = inputPrefix.value || "";
 
-        // 桁数パディング処理（手動入力時も桁数を合わせる）
-        let seq = inputSeqNum.value || "";
-        if (seq !== "" && !isNaN(parseInt(seq, 10))) {
+        // 桁数パディング処理（内部変数のみ。入力欄は上書きしない）
+        let rawSeq = inputSeqNum.value || "";
+        let paddedSeq = rawSeq;
+        if (rawSeq !== "" && !isNaN(parseInt(rawSeq, 10))) {
             let digitsVal = 4;
             if (dropdownDigits) {
                 const selectedEl = dropdownDigits.querySelector("sp-menu-item[selected]") || dropdownDigits.querySelector("sp-menu-item");
                 digitsVal = selectedEl ? parseInt(selectedEl.getAttribute("value"), 10) : 4;
             }
-            let actualNumLength = seq.replace(/^0+/, '').length || 1;
+            let actualNumLength = rawSeq.replace(/^0+/, '').length || 1;
             let finalDigits = Math.max(digitsVal, actualNumLength);
-            seq = (Array(finalDigits + 1).join("0") + parseInt(seq, 10)).slice(-finalDigits);
-            if (inputSeqNum.value !== seq) {
-                inputSeqNum.value = seq; // 入力欄自体もパディング済みに更新
-            }
+            paddedSeq = (Array(finalDigits + 1).join("0") + parseInt(rawSeq, 10)).slice(-finalDigits);
         }
 
         const group = inputGroup.value ? "_" + inputGroup.value : "";
@@ -77,7 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
             branch = actualSep + inputBranch.value;
         }
 
-        const filename = `${prefix}${seq}${group}${branch}.psd`;
+        const filename = `${prefix}${paddedSeq}${group}${branch}.psd`;
         previewFilename.textContent = filename;
     };
 
@@ -93,7 +91,28 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // ドロップダウンの変更検知
     if (dropdownSeparator) dropdownSeparator.addEventListener("change", updatePreview);
-    if (dropdownDigits) dropdownDigits.addEventListener("change", () => { autoFillSequence(); updatePreview(); });
+
+    // 桁数ドロップダウンが変更された時の処理
+    if (dropdownDigits) {
+        dropdownDigits.addEventListener("change", (e) => {
+            // Spectrumのバグ対応: event.target.valueを使って現在選択された取得
+            const selectedVal = e.target.value;
+            // メニューアイテムのselected状態を明示的に更新する処理を入れるとより確実です
+            const items = dropdownDigits.querySelectorAll("sp-menu-item");
+            items.forEach(item => {
+                if (item.getAttribute("value") === selectedVal) {
+                    item.setAttribute("selected", "true");
+                } else {
+                    item.removeAttribute("selected");
+                }
+            });
+
+            // autoFillSequenceは入力欄に純粋な数字を入れるだけなので、プレビュー更新だけでもOKだが連動させる
+            autoFillSequence();
+            updatePreview();
+        });
+    }
+
     if (checkAuto) checkAuto.addEventListener("change", () => { autoFillSequence(); updatePreview(); });
 
     // 初期化として一度実行
