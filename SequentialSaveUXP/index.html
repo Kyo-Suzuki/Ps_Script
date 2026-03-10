@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html>
+
 <head>
     <meta charset="utf-8">
     <style>
@@ -9,9 +10,11 @@
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             background-color: #323232;
         }
+
         h2 {
             color: #FFFFFF;
         }
+
         .container {
             display: flex;
             flex-direction: column;
@@ -19,13 +22,18 @@
         }
     </style>
 </head>
+
 <body>
-    <div class="container">
-        <h2>Sequential Save UXP</h2>
-        <p>UXPプラグインの読み込みに成功しました。</p>
-        <sp-button id="btn-test">テスト実行</sp-button>
-    </div>
+    <dialog id="main-dialog">
+        <form method="dialog" class="container">
+            <h2>Sequential Save UXP</h2>
+            <p>UXPモーダルダイアログの表示に成功しました。</p>
+            <sp-button id="btn-test">テスト実行</sp-button>
+            <sp-button id="btn-close" variant="secondary">閉じる</sp-button>
+        </form>
+    </dialog>
 
     <script src="index.js"></script>
 </body>
+
 </html>
