@@ -38,8 +38,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const prefix = inputPrefix.value || "";
             let digitsVal = 4;
             if (dropdownDigits) {
-                const selectedEl = dropdownDigits.querySelector("sp-menu-item[selected]");
-                digitsVal = selectedEl ? parseInt(selectedEl.getAttribute("value"), 10) : 4;
+                digitsVal = parseInt(dropdownDigits.value, 10);
+                if (isNaN(digitsVal)) digitsVal = 4;
             }
 
             const nextInfo = getNextSequentialInfo(cachedProcessedFiles, prefix, digitsVal);
@@ -52,13 +52,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const prefix = inputPrefix.value || "";
 
         // 桁数パディング処理（内部変数のみ。入力欄は上書きしない）
-        let rawSeq = inputSeqNum.value || "";
+        let rawSeq = String(inputSeqNum.value || "");
         let paddedSeq = rawSeq;
         if (rawSeq !== "" && !isNaN(parseInt(rawSeq, 10))) {
             let digitsVal = 4;
             if (dropdownDigits) {
-                const selectedEl = dropdownDigits.querySelector("sp-menu-item[selected]") || dropdownDigits.querySelector("sp-menu-item");
-                digitsVal = selectedEl ? parseInt(selectedEl.getAttribute("value"), 10) : 4;
+                digitsVal = parseInt(dropdownDigits.value, 10);
+                if (isNaN(digitsVal)) digitsVal = 4;
             }
             let actualNumLength = rawSeq.replace(/^0+/, '').length || 1;
             let finalDigits = Math.max(digitsVal, actualNumLength);
@@ -68,9 +68,8 @@ document.addEventListener("DOMContentLoaded", () => {
         const group = inputGroup.value ? "_" + inputGroup.value : "";
 
         let branch = "";
-        if (inputBranch.value) {
-            const sepElement = dropdownSeparator.querySelector("sp-menu-item[selected]") || dropdownSeparator.querySelector("sp-menu-item");
-            const sepVal = sepElement ? sepElement.getAttribute("value") : "_";
+        if (inputBranch.value && dropdownSeparator) {
+            const sepVal = dropdownSeparator.value || "_";
             const actualSep = sepVal === "none" ? "" : sepVal;
             branch = actualSep + inputBranch.value;
         }
@@ -95,19 +94,6 @@ document.addEventListener("DOMContentLoaded", () => {
     // 桁数ドロップダウンが変更された時の処理
     if (dropdownDigits) {
         dropdownDigits.addEventListener("change", (e) => {
-            // Spectrumのバグ対応: event.target.valueを使って現在選択された取得
-            const selectedVal = e.target.value;
-            // メニューアイテムのselected状態を明示的に更新する処理を入れるとより確実です
-            const items = dropdownDigits.querySelectorAll("sp-menu-item");
-            items.forEach(item => {
-                if (item.getAttribute("value") === selectedVal) {
-                    item.setAttribute("selected", "true");
-                } else {
-                    item.removeAttribute("selected");
-                }
-            });
-
-            // autoFillSequenceは入力欄に純粋な数字を入れるだけなので、プレビュー更新だけでもOKだが連動させる
             autoFillSequence();
             updatePreview();
         });
