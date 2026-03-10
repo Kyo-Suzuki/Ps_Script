@@ -26,13 +26,10 @@ function setFieldValue(el, val) {
     el.value = strVal;                // 内部値も同期
 }
 
-// sp-picker の値を取得（3段階フォールバック）
-function getPickerValue(el) {
-    if (!el) return null;
-    if (el.value !== undefined && el.value !== null && el.value !== "") return String(el.value);
-    const sel = el.querySelector("sp-menu-item[selected]");
-    if (sel) return sel.getAttribute("value");
-    return el.getAttribute("value");
+// ネイティブ select の値取得（シンプルに .value）
+function getSelectValue(el, defaultVal) {
+    if (!el) return defaultVal || "";
+    return el.value || defaultVal || "";
 }
 // =====================================================================
 
@@ -54,9 +51,9 @@ document.addEventListener("DOMContentLoaded", () => {
     // パース済みファイルキャッシュ
     let cachedProcessedFiles = [];
 
-    // ====== 桁数取得 ======
+    // ====== 桁数取得（ネイティブselect） ======
     const getDigits = () => {
-        const val = parseInt(getPickerValue(dropdownDigits) || "4", 10);
+        const val = parseInt(getSelectValue(dropdownDigits, "4"), 10);
         return isNaN(val) ? 4 : val;
     };
 
@@ -78,7 +75,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         let branch = "";
         if (inputBranch && inputBranch.value && dropdownSeparator) {
-            let sepVal = getPickerValue(dropdownSeparator) || "_";
+            let sepVal = getSelectValue(dropdownSeparator, "_");
             const actualSep = sepVal === "none" ? "" : sepVal;
             branch = actualSep + inputBranch.value;
         }
@@ -106,7 +103,8 @@ document.addEventListener("DOMContentLoaded", () => {
     [inputSeqNum, inputGroup, inputBranch].forEach(el => {
         if (el) el.addEventListener("input", updatePreview);
     });
-    if (dropdownSeparator) dropdownSeparator.addEventListener("change", updatePreview);
+    // ネイティブ select は change イベントが確実に発火する
+    if (dropdownSeparator) dropdownSeparator.addEventListener("change", () => { updatePreview(); });
     if (dropdownDigits) {
         dropdownDigits.addEventListener("change", () => { autoFillSequence(); updatePreview(); });
     }

@@ -80,6 +80,26 @@
             font-size: 11px;
             color: #ddd;
         }
+
+        /* ネイティブ select をダークテーマに合わせる */
+        select.dark-select {
+            background-color: #3a3a3a;
+            color: #E0E0E0;
+            border: 1px solid #555;
+            border-radius: 4px;
+            padding: 4px 6px;
+            font-size: 12px;
+            outline: none;
+            cursor: pointer;
+        }
+
+        select.dark-select:hover {
+            border-color: #888;
+        }
+
+        select.dark-select:focus {
+            border-color: #4DA1FF;
+        }
     </style>
 </head>
 
@@ -146,13 +166,11 @@
                     <div style="width: 15px; text-align: center;">-</div>
                     <sp-textfield id="input-group" style="width: 180px;"></sp-textfield>
                     <div class="row" style="width: 180px; gap: 5px;">
-                        <sp-picker id="dropdown-separator" style="width: 50px;" value="_">
-                            <sp-menu>
-                                <sp-menu-item value="_" selected>_</sp-menu-item>
-                                <sp-menu-item value="-">-</sp-menu-item>
-                                <sp-menu-item value="none">(なし)</sp-menu-item>
-                            </sp-menu>
-                        </sp-picker>
+                        <select id="dropdown-separator" class="dark-select" style="width: 55px;">
+                            <option value="_" selected>_</option>
+                            <option value="-">-</option>
+                            <option value="none">(なし)</option>
+                        </select>
                         <sp-textfield id="input-branch" style="flex-grow: 1;"></sp-textfield>
                         <span>.psd</span>
                     </div>
@@ -171,19 +189,17 @@
                 <!-- 桁数行 -->
                 <div class="row" style="margin-top: 5px; align-items: center;">
                     <sp-label>桁数:</sp-label>
-                    <sp-picker id="dropdown-digits" style="width: 80px;" value="4">
-                        <sp-menu>
-                            <sp-menu-item value="1">1</sp-menu-item>
-                            <sp-menu-item value="2">2</sp-menu-item>
-                            <sp-menu-item value="3">3</sp-menu-item>
-                            <sp-menu-item value="4" selected>4</sp-menu-item>
-                            <sp-menu-item value="5">5</sp-menu-item>
-                            <sp-menu-item value="6">6</sp-menu-item>
-                            <sp-menu-item value="7">7</sp-menu-item>
-                            <sp-menu-item value="8">8</sp-menu-item>
-                            <sp-menu-item value="9">9</sp-menu-item>
-                        </sp-menu>
-                    </sp-picker>
+                    <select id="dropdown-digits" class="dark-select" style="width: 80px;">
+                        <option value="1">1桁</option>
+                        <option value="2">2桁</option>
+                        <option value="3">3桁</option>
+                        <option value="4" selected>4桁</option>
+                        <option value="5">5桁</option>
+                        <option value="6">6桁</option>
+                        <option value="7">7桁</option>
+                        <option value="8">8桁</option>
+                        <option value="9">9桁</option>
+                    </select>
                 </div>
             </fieldset>
 
