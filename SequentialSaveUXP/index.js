@@ -60,11 +60,77 @@ document.addEventListener("DOMContentLoaded", () => {
     // 初期化として一度実行
     updatePreview();
 
-    // フォルダ参照ボタン (モック: 今はダミーパスを入れるだけ)
-    // btnBrowse.addEventListener("click", () => {
-    //     // 後で UXP の fs モジュールを使ってフォルダダイアログを開くよう実装します
-    //     folderPathInput.value = "C:/Sample/Folder/Path";
-    // });
+    // ファイルシステムとロジックの準備
+    const { storage } = require("uxp");
+    const fs = storage.localFileSystem;
+    const { extractComponents, performThreeStageSort } = require("./logic.js");
+
+    // 参照ボタン処理
+    const btnBrowse = document.getElementById("btn-browse");
+    if (btnBrowse) {
+        btnBrowse.addEventListener("click", async () => {
+            try {
+                const folder = await fs.getFolder();
+                if (!folder) return; // ユーザーキャンセル
+
+                folderPathInput.value = folder.nativePath;
+                await updateFileList(folder);
+            } catch (err) {
+                app.showAlert("フォルダ選択エラー: " + err);
+            }
+        });
+    }
+
+    // ファイルリストの更新処理
+    async function updateFileList(folder) {
+        try {
+            let entries = await folder.getEntries();
+            let psdFiles = entries.filter(e => e.isFile && e.name.toLowerCase().endsWith('.psd'));
+
+            let processedFiles = [];
+            for (let f of psdFiles) {
+                processedFiles.push({
+                    name: f.name,
+                    file: f,
+                    components: extractComponents(f.name)
+                });
+            }
+
+            // JSX由来の3段階ソートロジック
+            let sortedFiles = performThreeStageSort(processedFiles);
+
+            // リストの描画
+            let fileListEl = document.getElementById("file-list");
+            if (!fileListEl) return;
+
+            fileListEl.innerHTML = ""; // クリア
+            let total = 0;
+            sortedFiles.forEach(item => {
+                let li = document.createElement("li");
+                li.className = "file-item";
+                li.textContent = item.name;
+
+                // クリックでファイル名から連番情報を埋める処理 (モック)
+                li.addEventListener("click", () => {
+                    document.querySelectorAll(".file-item").forEach(el => el.classList.remove("selected"));
+                    li.classList.add("selected");
+
+                    inputPrefix.value = item.components.prefix;
+                    inputSeqNum.value = item.components.seqNum;
+                    inputGroup.value = item.components.group;
+                    // 枝番は別途処理が必要だが今は簡易的に
+                    updatePreview();
+                });
+
+                fileListEl.appendChild(li);
+                total++;
+            });
+            document.getElementById("text-total-count").textContent = `総ファイル数: ${total}`;
+
+        } catch (e) {
+            console.error("ファイル読み込みエラー", e);
+        }
+    }
 
     // 閉じるボタン
     if (btnCancel) {
