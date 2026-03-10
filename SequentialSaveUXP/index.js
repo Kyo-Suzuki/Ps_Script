@@ -1,16 +1,95 @@
 const { entrypoints } = require("uxp");
 const { app } = require("photoshop");
+const psCore = require("photoshop").core;
+const { batchPlay } = require("photoshop").action;
 const uxp = require("uxp");
 const fs = uxp.storage.localFileSystem;
 const { extractComponents, performThreeStageSort, getNextSequentialInfo } = require("./logic.js");
 
+// ====== ダイアログ外での保存処理（グローバル） ======
+// dialog.showModal() 中は Photoshop の保存コマンドがブロックされるため、
+// ダイアログを閉じた後に実行する必要がある
+let pendingSave = null; // { folderEntry, fileName, prefix, group }
+
+async function doSaveAfterDialog() {
+    if (!pendingSave) return;
+    const { folderEntry, fileName, prefix, group } = pendingSave;
+    pendingSave = null;
+
+    try {
+        console.log("[SAVE] Starting save (post-dialog) for:", fileName);
+
+        if (!app.documents.length) {
+            app.showAlert("保存するドキュメントが開かれていません！");
+            return;
+        }
+
+        const fileEntry = await folderEntry.createFile(fileName, { overwrite: true });
+        console.log("[SAVE] File entry created:", fileEntry.nativePath);
+
+        const token = await fs.createSessionToken(fileEntry);
+        console.log("[SAVE] Session token created");
+
+        await psCore.executeAsModal(async () => {
+            await batchPlay(
+                [
+                    {
+                        "_obj": "save",
+                        "as": {
+                            "_obj": "photoshop35Format",
+                            "maximizeCompatibility": true
+                        },
+                        "in": {
+                            "_path": token,
+                            "_kind": "local"
+                        },
+                        "lowerCase": true,
+                        "_options": {
+                            "dialogOptions": "dontDisplay"
+                        }
+                    }
+                ],
+                {}
+            );
+        }, { commandName: "Sequential Save" });
+
+        console.log("[SAVE] batchPlay finished successfully!");
+
+        // 履歴に記憶 (localStorage)
+        try {
+            if (prefix) {
+                let prefixes = JSON.parse(localStorage.getItem("seqSave_prefixHistory") || "[]");
+                if (!prefixes.includes(prefix)) prefixes.unshift(prefix);
+                if (prefixes.length > 10) prefixes.pop();
+                localStorage.setItem("seqSave_prefixHistory", JSON.stringify(prefixes));
+            }
+            if (group) {
+                let groups = JSON.parse(localStorage.getItem("seqSave_groupHistory") || "[]");
+                if (!groups.includes(group)) groups.unshift(group);
+                if (groups.length > 10) groups.pop();
+                localStorage.setItem("seqSave_groupHistory", JSON.stringify(groups));
+            }
+        } catch (e) { console.warn("[SAVE] History save error", e); }
+
+    } catch (e) {
+        console.error("[SAVE] Error:", e);
+        app.showAlert("保存に失敗しました。\n" + e.message);
+    }
+}
+
 // UXP エントリーポイントの設定
 entrypoints.setup({
     commands: {
-        openDialog: () => {
+        openDialog: async () => {
             const dialog = document.getElementById("main-dialog");
-            if (dialog) {
-                dialog.showModal();
+            if (!dialog) return;
+
+            const result = await dialog.showModal();
+            console.log("[ENTRY] Dialog closed with result:", result);
+
+            // ダイアログが 'save' で閉じられた場合のみ保存を実行
+            if (result === "save") {
+                await doSaveAfterDialog();
             }
         }
     }
@@ -394,21 +473,83 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            const doc = app.activeDocument;
-            const finalName = previewFilename ? previewFilename.textContent : "";
-            if (!finalName || finalName === "...") {
+            const finalName = previewFilename ? previewFilename.textContent.trim() : "";
+            console.log("[SAVE] Starting save process for:", finalName);
+
+            if (!finalName || finalName === "..." || finalName === ".psd") {
                 app.showAlert("ファイル名が不正です。");
                 return;
             }
 
-            // 新規ファイルエントリを作成（あるいは取得）
-            const fileEntry = await currentFolderEntry.createEntry(finalName, { overwrite: true });
+            // --- 権限テストのためのダミー作成 ---
+            try {
+                const testFile = await currentFolderEntry.createFile("uxp_test_write.tmp", { overwrite: true });
+                await testFile.write("Permission Test");
+                console.log("[SAVE] Permission Test OK: uxp_test_write.tmp created.");
+                // テストファイルをすぐ消す
+                await testFile.delete();
+            } catch (e) {
+                console.error("[SAVE] Permission Test Failed.", e);
+                app.showAlert("フォルダへの書き込み権限がありません。\n" + e.message);
+                return;
+            }
 
-            // PSDとして保存
-            await doc.saveAs.psd(fileEntry, {
-                embedColorProfile: true,
-                maximizeCompatibility: true
-            });
+            // 保存先ファイルEntryの作成
+            const fileEntry = await currentFolderEntry.createFile(finalName, { overwrite: true });
+            console.log("[SAVE] Target File Entry created:", fileEntry.nativePath);
+
+            // *** Photoshop UXP モーダルコンテキスト ***
+            await psCore.executeAsModal(async (context) => {
+                try {
+                    console.log("[SAVE-MODAL] Inner process started");
+
+                    // ファイルエントリをセッショントークンに変換（Photoshopがアクセスしやすくするため）
+                    const token = await fs.createSessionToken(fileEntry);
+                    console.log("[SAVE-MODAL] Session token created");
+
+                    // batchPlay を使った確実な保存実行
+                    await batchPlay(
+                        [
+                            {
+                                "_obj": "save",
+                                "as": {
+                                    "_obj": "photoshopSaveOptions",
+                                    "maximizeCompatibility": true
+                                },
+                                "in": {
+                                    "_path": token,
+                                    "_kind": "local"
+                                },
+                                // "saveAsCopy": true, // これが原因で「使用不可」になる場合があるため一度外す
+                                "lowerCase": true,
+                                "_options": {
+                                    "dialogOptions": "dontDisplay"
+                                }
+                            }
+                        ],
+                        {}
+                    );
+                    console.log("[SAVE-MODAL] batchPlay execution finished");
+                } catch (innerError) {
+                    console.error("[SAVE-MODAL] Inner Error:", innerError);
+                    throw innerError;
+                }
+            }, { commandName: "Sequential Save" });
+
+            try {
+                // 保存後にファイルシステムがインデックスを更新するまで少し長めに待機
+                await new Promise(resolve => setTimeout(resolve, 800));
+                const checkEntry = await currentFolderEntry.getEntry(finalName);
+                if (checkEntry) {
+                    console.log("[SAVE] SUCCESS! File confirmed on disk:", checkEntry.nativePath);
+                }
+            } catch (e) {
+                console.warn("[SAVE] Detection Failed. Attempting one more refresh...");
+                await new Promise(resolve => setTimeout(resolve, 500));
+                await updateFileList(currentFolderEntry);
+            }
+
+            console.log("[SAVE] Full process finished:", finalName);
 
             // 履歴に記憶
             const prefix = inputPrefix ? inputPrefix.value : "";
@@ -418,26 +559,60 @@ document.addEventListener("DOMContentLoaded", () => {
             // リストを更新
             await updateFileList(currentFolderEntry);
 
-            app.showAlert(`保存が完了しました。\n${finalName}`);
         } catch (e) {
-            console.error("保存処理中にエラー", e);
+            console.error("[SAVE] Fatal Error during save:", e);
             app.showAlert("保存に失敗しました。\n" + e.message);
         }
     }
 
     if (btnCancel) {
         btnCancel.addEventListener("click", () => {
-            document.getElementById("main-dialog").close();
+            document.getElementById("main-dialog").close("cancel");
         });
     }
     if (btnOk) {
-        btnOk.addEventListener("click", () => {
-            executeSave(false);
+        btnOk.addEventListener("click", (e) => {
+            e.preventDefault();
+            // 保存に必要な情報をグローバルにセットし、ダイアログを「save」で閉じる
+            const finalName = previewFilename ? previewFilename.textContent.trim() : "";
+            if (!finalName || finalName === "..." || finalName === ".psd") {
+                app.showAlert("ファイル名が不正です。");
+                return;
+            }
+            if (!currentFolderEntry) {
+                app.showAlert("保存先のフォルダが指定されていません！");
+                return;
+            }
+            pendingSave = {
+                folderEntry: currentFolderEntry,
+                fileName: finalName,
+                prefix: inputPrefix ? inputPrefix.value : "",
+                group: inputGroup ? inputGroup.value : ""
+            };
+            console.log("[OK] pendingSave set, closing dialog with 'save'");
+            document.getElementById("main-dialog").close("save");
         });
     }
     if (btnOverwrite) {
-        btnOverwrite.addEventListener("click", () => {
-            executeSave(true); // TODO: 必要に応じて上書き時の警告ロジックなどを分岐
+        btnOverwrite.addEventListener("click", (e) => {
+            e.preventDefault();
+            const finalName = previewFilename ? previewFilename.textContent.trim() : "";
+            if (!finalName || finalName === "..." || finalName === ".psd") {
+                app.showAlert("ファイル名が不正です。");
+                return;
+            }
+            if (!currentFolderEntry) {
+                app.showAlert("保存先のフォルダが指定されていません！");
+                return;
+            }
+            pendingSave = {
+                folderEntry: currentFolderEntry,
+                fileName: finalName,
+                prefix: inputPrefix ? inputPrefix.value : "",
+                group: inputGroup ? inputGroup.value : ""
+            };
+            console.log("[OVERWRITE] pendingSave set, closing dialog with 'save'");
+            document.getElementById("main-dialog").close("save");
         });
     }
 });
