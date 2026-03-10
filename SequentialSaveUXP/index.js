@@ -106,14 +106,14 @@ document.addEventListener("DOMContentLoaded", () => {
             fileListEl.innerHTML = ""; // クリア
             let total = 0;
             sortedFiles.forEach(item => {
-                let li = document.createElement("li");
-                li.className = "file-item";
-                li.textContent = item.name;
+                let div = document.createElement("div");
+                div.className = "file-item";
+                div.textContent = item.name;
 
                 // クリックでファイル名から連番情報を埋める処理 (モック)
-                li.addEventListener("click", () => {
+                div.addEventListener("click", () => {
                     document.querySelectorAll(".file-item").forEach(el => el.classList.remove("selected"));
-                    li.classList.add("selected");
+                    div.classList.add("selected");
 
                     inputPrefix.value = item.components.prefix;
                     inputSeqNum.value = item.components.seqNum;
@@ -122,7 +122,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     updatePreview();
                 });
 
-                fileListEl.appendChild(li);
+                fileListEl.appendChild(div);
                 total++;
             });
             document.getElementById("text-total-count").textContent = `総ファイル数: ${total}`;
