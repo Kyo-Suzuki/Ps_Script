@@ -1,7 +1,7 @@
 {
     "id": "com.sk.sequentialsaveuxp",
     "name": "Sequential Save UXP",
-    "version": "0.3.6",
+    "version": "0.4.1",
     "main": "index.html",
     "host": [
         {
@@ -36,6 +36,9 @@
             "id": "openDialog",
             "label": {
                 "default": "Sequential Save"
+            },
+            "lifecycle": {
+                "mode": "enabled"
             }
         }
     ],

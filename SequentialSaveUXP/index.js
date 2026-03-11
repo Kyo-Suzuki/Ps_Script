@@ -6,6 +6,49 @@ const uxp = require("uxp");
 const fs = uxp.storage.localFileSystem;
 const { extractComponents, performThreeStageSort, getNextSequentialInfo } = require("./logic.js");
 
+// =====================================================================
+// [確定レシピ] UXP エントリーポイントのセットアップ
+// スクリプト読み込み直後に、外部依存（DOM等）なく完了させることで
+// Photoshopのショートカット設定への掲載を確実にします。
+// =====================================================================
+entrypoints.setup({
+    commands: {
+        openDialog: async () => {
+            console.log("[ENTRY] openDialog command invoked.");
+            try {
+                // DOMの取得
+                const dialog = document.getElementById("main-dialog");
+                if (!dialog) {
+                    console.error("[ENTRY] Critical: 'main-dialog' not found in DOM.");
+                    app.showAlert("エラー：ダイアログが見つかりません。パネルが正しく読み込まれていない可能性があります。");
+                    return;
+                }
+
+                // 初期化関数の安全な呼び出し
+                if (typeof window.triggerInitialSetup === "function") {
+                    console.log("[ENTRY] Running triggerInitialSetup...");
+                    await window.triggerInitialSetup();
+                }
+
+                // モーダル表示
+                const result = await dialog.showModal();
+                console.log("[ENTRY] Global dialog closed. Result:", result);
+
+                if (result === "save") {
+                    // ダイアログの完全消滅を待機（Photoshop UIの解放）
+                    await new Promise(r => setTimeout(r, 150));
+                    // async function doSaveAfterDialog を安全に呼び出し
+                    if (typeof doSaveAfterDialog === "function") {
+                        await doSaveAfterDialog();
+                    }
+                }
+            } catch (err) {
+                console.error("[ENTRY] Fatal error during openDialog invocation:", err);
+            }
+        }
+    }
+});
+
 // ====== ダイアログ外での保存処理（グローバル） ======
 // dialog.showModal() 中は Photoshop の保存コマンドがブロックされるため、
 // ダイアログを閉じた後に実行する必要がある
@@ -77,30 +120,7 @@ async function doSaveAfterDialog() {
     }
 }
 
-// UXP エントリーポイントの設定
-entrypoints.setup({
-    commands: {
-        openDialog: async () => {
-            const dialog = document.getElementById("main-dialog");
-            if (!dialog) return;
 
-            // 開く前に最新の状態でリスト等を初期化
-            if (typeof window.triggerInitialSetup === "function") {
-                await window.triggerInitialSetup();
-            }
-
-            const result = await dialog.showModal();
-            console.log("[ENTRY] Dialog closed with result:", result);
-
-            if (result === "save") {
-                // ダイアログが完全に消えて、PhotoshopがUI待ちから解放されるのを100msだけ待つ
-                await new Promise(r => setTimeout(r, 150));
-                // ダイアログの外で保存を実行
-                await doSaveAfterDialog();
-            }
-        }
-    }
-});
 
 // =====================================================================
 // sp-textfield にプログラムから値をセットして画面に表示させる
