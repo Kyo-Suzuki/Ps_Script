@@ -185,18 +185,25 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnConfirmYes = document.getElementById("btn-confirm-yes");
     const btnConfirmNo = document.getElementById("btn-confirm-no");
 
-    // ====== いかなる状況でもEnterキーで保存を実行させる設定 ======
+    // ====== Enterキーの制御 ======
     document.addEventListener("keydown", (e) => {
         const dialog = document.getElementById("main-dialog");
         if (!dialog || !dialog.open) return;
 
         if (e.key === "Enter") {
-            // ボタン自体をクリックしている時以外は、Enter入力をハイジャックしてOKをクリック
-            if (e.target.tagName !== "SP-BUTTON") {
+            const isButton = ["SP-BUTTON", "BUTTON"].includes(e.target.tagName);
+
+            if (isButton) {
+                // ボタン上でのEnterは「妨害」し、一切の動作をさせない（事故防止）
                 e.preventDefault();
-                const btnOk = document.getElementById("btn-ok");
-                if (btnOk) btnOk.click();
+                e.stopPropagation();
+                return;
             }
+
+            // ボタン以外では、Enterキーを「保存(OKクリック)」として扱う
+            e.preventDefault();
+            const btnOk = document.getElementById("btn-ok");
+            if (btnOk) btnOk.click();
         }
     });
 
@@ -391,8 +398,15 @@ document.addEventListener("DOMContentLoaded", () => {
         if (currentFolderEntry) {
             await updateFileList(currentFolderEntry);
         }
+        loadHistory();
         autoFillSequence();
         updatePreview();
+
+        // [ADD] ダイアログを開いた際に確実にフォーカスを当てる
+        setTimeout(() => {
+            const groupInput = document.getElementById("input-group");
+            if (groupInput) groupInput.focus();
+        }, 50);
     };
 
     // 初期化：描画待ち＆履歴読み込み
