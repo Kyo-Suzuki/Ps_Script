@@ -185,26 +185,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnConfirmYes = document.getElementById("btn-confirm-yes");
     const btnConfirmNo = document.getElementById("btn-confirm-no");
 
-    // ====== Enterキーでの保存 (keydown方式) ======
-    // 「inputにいるときだけEnter保存をやめさせる」という条件付き
+    // ====== いかなる状況でもEnterキーで保存を実行させる設定 ======
     document.addEventListener("keydown", (e) => {
         const dialog = document.getElementById("main-dialog");
-        if (!dialog || !dialog.open) return; // ダイアログが開いていない時は無視
+        if (!dialog || !dialog.open) return;
 
         if (e.key === "Enter") {
-            const isInput = ["SP-TEXTFIELD", "INPUT", "TEXTAREA"].includes(e.target.tagName);
-            const isButton = ["SP-BUTTON", "BUTTON"].includes(e.target.tagName);
-
-            if (isInput) {
-                // 入力欄にいる時はEnterキー自体の挙動を完全に殺す（無効化）
-                e.preventDefault();
-                e.stopPropagation();
-                console.log("[KEYDOWN] Enter blocked inside input.");
-                return;
-            }
-
-            if (!isButton) {
-                // 入力欄でもボタンでもない時だけ、保存(OK)を実行
+            // ボタン自体をクリックしている時以外は、Enter入力をハイジャックしてOKをクリック
+            if (e.target.tagName !== "SP-BUTTON") {
                 e.preventDefault();
                 const btnOk = document.getElementById("btn-ok");
                 if (btnOk) btnOk.click();
