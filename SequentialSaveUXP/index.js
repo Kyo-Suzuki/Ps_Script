@@ -1,51 +1,68 @@
 const { entrypoints } = require("uxp");
 const { app } = require("photoshop");
 const psCore = require("photoshop").core;
-const { batchPlay } = require("photoshop").action;
+const { batchPlay, recordAction } = require("photoshop").action;
 const uxp = require("uxp");
 const fs = uxp.storage.localFileSystem;
 const { extractComponents, performThreeStageSort, getNextSequentialInfo } = require("./logic.js");
 
 // =====================================================================
 // [確定レシピ] UXP エントリーポイントのセットアップ
-// スクリプト読み込み直後に、外部依存（DOM等）なく完了させることで
-// Photoshopのショートカット設定への掲載を確実にします。
+// グローバル関数として登録し、アクション記録エンジンから見えるようにします。
 // =====================================================================
-entrypoints.setup({
-    commands: {
-        openDialog: async () => {
-            console.log("[ENTRY] openDialog command invoked.");
-            try {
-                // DOMの取得
-                const dialog = document.getElementById("main-dialog");
-                if (!dialog) {
-                    console.error("[ENTRY] Critical: 'main-dialog' not found in DOM.");
-                    app.showAlert("エラー：ダイアログが見つかりません。パネルが正しく読み込まれていない可能性があります。");
-                    return;
-                }
 
-                // 初期化関数の安全な呼び出し
-                if (typeof window.triggerInitialSetup === "function") {
-                    console.log("[ENTRY] Running triggerInitialSetup...");
-                    await window.triggerInitialSetup();
-                }
+async function openDialog(executionContext, descriptor) {
+    console.log("[ENTRY] openDialog command invoked.");
 
-                // モーダル表示
-                const result = await dialog.showModal();
-                console.log("[ENTRY] Global dialog closed. Result:", result);
+    // アクション記録 (録画ボタンがONの時にのみ記録される)
+    try {
+        await recordAction({
+            name: "Sequential Save Dialog",
+            methodName: "openDialog"
+        }, {});
+    } catch (e) {
+        // 録画中でない場合はエラーになりますが無視します
+    }
 
-                if (result === "save") {
-                    // ダイアログの完全消滅を待機（Photoshop UIの解放）
-                    await new Promise(r => setTimeout(r, 150));
-                    // async function doSaveAfterDialog を安全に呼び出し
-                    if (typeof doSaveAfterDialog === "function") {
-                        await doSaveAfterDialog();
-                    }
-                }
-            } catch (err) {
-                console.error("[ENTRY] Fatal error during openDialog invocation:", err);
+    try {
+        // DOMの取得
+        const dialog = document.getElementById("main-dialog");
+        if (!dialog) {
+            console.error("[ENTRY] Critical: 'main-dialog' not found in DOM.");
+            app.showAlert("エラー：ダイアログが見つかりません。パネルが正しく読み込まれていない可能性があります。");
+            return;
+        }
+
+        // 初期化関数の安全な呼び出し
+        if (typeof window.triggerInitialSetup === "function") {
+            console.log("[ENTRY] Running triggerInitialSetup...");
+            await window.triggerInitialSetup();
+        }
+
+        // モーダル表示
+        const result = await dialog.showModal();
+        console.log("[ENTRY] Global dialog closed. Result:", result);
+
+        if (result === "save") {
+            // ダイアログの完全消滅を待機（Photoshop UIの解放）
+            await new Promise(r => setTimeout(r, 150));
+            // async function doSaveAfterDialog を安全に呼び出し
+            if (typeof doSaveAfterDialog === "function") {
+                await doSaveAfterDialog();
             }
         }
+    } catch (err) {
+        console.error("[ENTRY] Fatal error during openDialog invocation:", err);
+    }
+}
+
+// グローバルスコープ(window)に登録（再生エンジンが文字列で関数を探せるようにする）
+window.openDialog = openDialog;
+
+entrypoints.setup({
+    commands: {
+        // マニフェストのIDと同じ名前で関数を指定
+        openDialog: openDialog
     }
 });
 
