@@ -33,14 +33,40 @@ async function openDialog(executionContext, descriptor) {
             return;
         }
 
-        // 初期化関数の安全な呼び出し
+        // ファイルリストの表示をクリアしてから表示（ダミー残存防止）
+        const fileList = document.getElementById("file-list");
+        if (fileList) fileList.innerHTML = "";
+
+        // 初期化関数の呼び出し
         if (typeof window.triggerInitialSetup === "function") {
-            console.log("[ENTRY] Running triggerInitialSetup...");
             await window.triggerInitialSetup();
         }
 
         // モーダル表示
-        const result = await dialog.showModal();
+        const resultPromise = dialog.showModal();
+
+        /**
+         * [UXP標準：成功判定付き追跡フォーカス]
+         * 画面描画のズレを克服するため、ターゲットがアクティブになるまで
+         * 短い間隔でフォーカスを試みます。成功した瞬間に停止するため非常にスマートです。
+         */
+        const target = document.getElementById("input-group");
+        if (target) {
+            const startTime = Date.now();
+            const focusInterval = setInterval(() => {
+                target.focus();
+                if (target.select) target.select();
+
+                const elapsed = Date.now() - startTime;
+                // 成功判定: ターゲットがアクティブ要素になった or 700ms経過で停止
+                if (document.activeElement === target || elapsed > 700) {
+                    clearInterval(focusInterval);
+                    console.log(`[ENTRY] Focus finalized in ${elapsed}ms`);
+                }
+            }, 30);
+        }
+
+        const result = await resultPromise;
         console.log("[ENTRY] Global dialog closed. Result:", result);
 
         if (result === "save") {

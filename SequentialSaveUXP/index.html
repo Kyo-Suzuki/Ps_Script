@@ -126,8 +126,7 @@
             <fieldset class="panel">
                 <legend>保存先フォルダ</legend>
                 <div class="row">
-                    <sp-textfield id="folder-path" readonly value="E:\@User\Desktop\ps"
-                        style="flex-grow: 1;"></sp-textfield>
+                    <sp-textfield id="folder-path" readonly value="" style="flex-grow: 1;"></sp-textfield>
                     <sp-button id="btn-current-folder" variant="secondary">現在のフォルダへ</sp-button>
                     <sp-button id="btn-up-folder" variant="secondary">↑</sp-button>
                     <sp-button id="btn-browse" variant="secondary">参照...</sp-button>
@@ -142,9 +141,6 @@
                         style="flex-grow: 1; height: 100%; overflow-y: scroll; overflow-x: hidden; border: 1px solid #444; background: #2f2f2f;">
                         <div id="file-list" class="file-list" style="display: flex; flex-direction: column;">
                             <!-- JSで追加 -->
-                            <div class="file-item">zorikichi_0001.psd</div>
-                            <div class="file-item">Torikichi_015.psd</div>
-                            <div class="file-item">Torikichi_014.psd</div>
                         </div>
                     </div>
                     <div class="column" style="width: 80px; justify-content: flex-start;">
