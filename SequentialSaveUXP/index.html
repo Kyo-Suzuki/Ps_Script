@@ -246,26 +246,26 @@
 
     <!-- 確認用カスタムダイアログ -->
     <dialog id="confirm-dialog"
-        style="background-color: #3c3c3c; color: #eee; border: 1px solid #666; border-radius: 4px; padding: 12px 20px 20px 20px; width: 330px;">
-        <h2 style="font-size: 14px; margin-top: 0;">確認</h2>
+        style="background-color: #3c3c3c; color: #eee; border: 1px solid #666; border-radius: 4px; padding: 8px 20px 20px 20px; width: 330px;">
+        <h2 style="font-size: 14px; margin: 4px 0 10px 0;">確認</h2>
         <p id="confirm-msg" style="font-size: 13px; margin: 15px 0; line-height: 1.5; white-space: pre-wrap;"></p>
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
             <sp-button id="btn-confirm-yes" variant="cta">はい</sp-button>
-            <sp-button id="btn-confirm-no" variant="secondary" quiet>いいえ</sp-button>
+            <sp-button id="btn-confirm-no" variant="secondary">いいえ</sp-button>
         </div>
     </dialog>
 
     <!-- リネーム用カスタムダイアログ -->
     <dialog id="rename-dialog"
-        style="background-color: #3c3c3c; color: #eee; border: 1px solid #666; border-radius: 4px; padding: 12px 20px 20px 20px; width: 330px;">
-        <h2 style="font-size: 14px; margin-top: 0;">ファイル名のリネーム</h2>
+        style="background-color: #3c3c3c; color: #eee; border: 1px solid #666; border-radius: 4px; padding: 8px 20px 20px 20px; width: 330px;">
+        <h2 style="font-size: 14px; margin: 4px 0 10px 0;">ファイル名のリネーム</h2>
         <div style="margin: 15px 0;">
             <sp-label>新しいファイル名 (拡張子なし):</sp-label>
             <sp-textfield id="input-rename" style="width: 100%; margin-top: 5px;"></sp-textfield>
         </div>
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
             <sp-button id="btn-rename-ok" variant="cta">OK</sp-button>
-            <sp-button id="btn-rename-cancel" variant="secondary" quiet>キャンセル</sp-button>
+            <sp-button id="btn-rename-cancel" variant="secondary">キャンセル</sp-button>
         </div>
     </dialog>
 
