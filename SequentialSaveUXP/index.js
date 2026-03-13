@@ -99,7 +99,7 @@ let pendingSave = null; // { folderEntry, fileName, prefix, group }
 
 async function doSaveAfterDialog() {
     if (!pendingSave) return;
-    const { folderEntry, fileName, prefix, group } = pendingSave;
+    const { folderEntry, fileName, prefix, group, additionalFolderEntry } = pendingSave;
     pendingSave = null;
 
     try {
@@ -117,6 +117,7 @@ async function doSaveAfterDialog() {
         console.log("[SAVE] Session token created");
 
         await psCore.executeAsModal(async () => {
+            // 1回目の保存（メイン）
             await batchPlay(
                 [
                     {
@@ -137,9 +138,42 @@ async function doSaveAfterDialog() {
                 ],
                 {}
             );
+
+            // 2回目の保存（追加保存先）があれば実行
+            if (additionalFolderEntry) {
+                try {
+                    console.log("[SAVE] Saving to additional folder...");
+                    const addFileEntry = await additionalFolderEntry.createFile(fileName, { overwrite: true });
+                    const addToken = await fs.createSessionToken(addFileEntry);
+                    await batchPlay(
+                        [
+                            {
+                                "_obj": "save",
+                                "as": {
+                                    "_obj": "photoshop35Format",
+                                    "maximizeCompatibility": true
+                                },
+                                "in": {
+                                    "_path": addToken,
+                                    "_kind": "local"
+                                },
+                                "saveAsCopy": true, // メインのパスを維持するためコピーとして保存
+                                "lowerCase": true,
+                                "_options": {
+                                    "dialogOptions": "dontDisplay"
+                                }
+                            }
+                        ],
+                        {}
+                    );
+                    console.log("[SAVE] Additional save finished.");
+                } catch (e) {
+                    console.error("[SAVE] Additional save failed:", e);
+                }
+            }
         }, { commandName: "Sequential Save" });
 
-        console.log("[SAVE] batchPlay finished successfully!");
+        console.log("[SAVE] All save processes finished successfully!");
 
         // 履歴に記憶 (localStorage)
         try {
@@ -210,6 +244,12 @@ document.addEventListener("DOMContentLoaded", () => {
     const confirmMsg = document.getElementById("confirm-msg");
     const btnConfirmYes = document.getElementById("btn-confirm-yes");
     const btnConfirmNo = document.getElementById("btn-confirm-no");
+    
+    // リネームダイアログ用
+    const renameDialog = document.getElementById("rename-dialog");
+    const inputRename = document.getElementById("input-rename");
+    const btnRenameOk = document.getElementById("btn-rename-ok");
+    const btnRenameCancel = document.getElementById("btn-rename-cancel");
 
     // ====== Enterキーの制御 ======
     document.addEventListener("keydown", (e) => {
@@ -264,6 +304,45 @@ document.addEventListener("DOMContentLoaded", () => {
             btnConfirmNo.addEventListener("click", handleNo);
 
             confirmDialog.showModal();
+        });
+    }
+
+    /**
+     * リネーム用のカスタムダイアログを表示
+     * @param {string} initialValue 
+     * @returns {Promise<string|null>} 新しい名前（拡張子なし）、キャンセル時はnull
+     */
+    async function showRenameDialog(initialValue) {
+        return new Promise((resolve) => {
+            if (inputRename) setFieldValue(inputRename, initialValue);
+
+            const handleOk = () => {
+                const val = inputRename.value;
+                cleanup();
+                renameDialog.close();
+                setTimeout(() => resolve(val), 150);
+            };
+            const handleCancel = () => {
+                cleanup();
+                renameDialog.close();
+                setTimeout(() => resolve(null), 150);
+            };
+            const cleanup = () => {
+                btnRenameOk.removeEventListener("click", handleOk);
+                btnRenameCancel.removeEventListener("click", handleCancel);
+            };
+
+            btnRenameOk.addEventListener("click", handleOk);
+            btnRenameCancel.addEventListener("click", handleCancel);
+
+            renameDialog.showModal();
+            // フォーカスと全選択
+            setTimeout(() => {
+                if (inputRename) {
+                    inputRename.focus();
+                    if (inputRename.select) inputRename.select();
+                }
+            }, 50);
         });
     }
 
@@ -441,6 +520,34 @@ document.addEventListener("DOMContentLoaded", () => {
         await window.triggerInitialSetup();
     }, 50);
 
+    const checkAdditional = document.getElementById("check-additional");
+    const additionalFolderPath = document.getElementById("additional-folder-path");
+    const btnBrowseAdditional = document.getElementById("btn-browse-additional");
+
+    // ====== 追加保存先の制御 ======
+    if (checkAdditional) {
+        checkAdditional.addEventListener("change", () => {
+            const isChecked = checkAdditional.checked;
+            if (additionalFolderPath) additionalFolderPath.disabled = !isChecked;
+            if (btnBrowseAdditional) btnBrowseAdditional.disabled = !isChecked;
+        });
+    }
+    if (btnBrowseAdditional) {
+        btnBrowseAdditional.addEventListener("click", async () => {
+            try {
+                const folder = await fs.getFolder();
+                if (!folder) return;
+                // 後続の保存処理で使えるように、Entryをグローバルあるいはカスタムデータに保持したいが
+                // 現状はパス表示のみ。保存時にここからEntryを再取得するか、保持しておく必要がある。
+                // 安全のため、ここでも currentAdditionalFolderEntry のような変数を持たせる。
+                window.currentAdditionalFolderEntry = folder;
+                if (additionalFolderPath) setFieldValue(additionalFolderPath, folder.nativePath);
+            } catch (err) {
+                app.showAlert("フォルダ選択エラー: " + err);
+            }
+        });
+    }
+
     // ====== 参照ボタン ======
     if (btnBrowse) {
         btnBrowse.addEventListener("click", async () => {
@@ -545,7 +652,81 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    // TODO: リネーム、削除、１つ上のフォルダへ、同名保存、などは順次実装予定
+    // ====== リネームボタン ======
+    if (btnRename) {
+        btnRename.addEventListener("click", async () => {
+            const selectedItem = document.querySelector(".file-item.selected");
+            if (!selectedItem) {
+                app.showAlert("リネームするファイルを選択してください。");
+                return;
+            }
+
+            const oldName = selectedItem.textContent;
+            const oldNameNoExt = oldName.replace(/\.psd$/i, "");
+            
+            // ファイルオブジェクトの取得（cachedProcessedFilesから探す）
+            const targetInfo = cachedProcessedFiles.find(f => f.name === oldName);
+            if (!targetInfo || !targetInfo.file) {
+                app.showAlert("ファイルの参照が見つかりません。");
+                return;
+            }
+
+            const newNameNoExt = await showRenameDialog(oldNameNoExt);
+            if (newNameNoExt === null || newNameNoExt.trim() === "" || newNameNoExt === oldNameNoExt) return;
+
+            const newName = newNameNoExt.trim() + ".psd";
+            
+            // 重複チェック
+            const isNameTaken = cachedProcessedFiles.some(f => f.name.toLowerCase() === newName.toLowerCase());
+            if (isNameTaken) {
+                app.showAlert(`リネーム失敗: "${newName}" は既にフォルダ内に存在します。`);
+                return;
+            }
+
+            try {
+                // UXP API でのリネーム
+                await targetInfo.file.rename(newName, { overwrite: false });
+                console.log(`[RENAME] Success: ${oldName} -> ${newName}`);
+                
+                // リスト更新
+                if (currentFolderEntry) await updateFileList(currentFolderEntry);
+            } catch (err) {
+                app.showAlert("リネーム中にエラーが発生しました。\n" + err.message);
+            }
+        });
+    }
+
+    // ====== 削除ボタン ======
+    if (btnDelete) {
+        btnDelete.addEventListener("click", async () => {
+            const selectedItem = document.querySelector(".file-item.selected");
+            if (!selectedItem) {
+                app.showAlert("削除するファイルを選択してください。");
+                return;
+            }
+
+            const fileName = selectedItem.textContent;
+            const targetInfo = cachedProcessedFiles.find(f => f.name === fileName);
+            if (!targetInfo || !targetInfo.file) {
+                app.showAlert("ファイルの参照が見つかりません。");
+                return;
+            }
+
+            const res = await showConfirmDialog(`ファイル "${fileName}" を物理削除しますか？\nこの操作は元に戻せません。`);
+            if (!res) return;
+
+            try {
+                // UXP API での削除
+                await targetInfo.file.delete();
+                console.log(`[DELETE] Success: ${fileName}`);
+                
+                // リスト更新
+                if (currentFolderEntry) await updateFileList(currentFolderEntry);
+            } catch (err) {
+                app.showAlert("削除に失敗しました。\n" + err.message);
+            }
+        });
+    }
 
     // ====== ファイルリスト更新 ======
     async function updateFileList(folder) {
@@ -587,6 +768,9 @@ document.addEventListener("DOMContentLoaded", () => {
                     const nextInfo = getNextSequentialInfo(cachedProcessedFiles, item.components.prefix, digits);
                     if (inputSeqNum) setFieldValue(inputSeqNum, nextInfo.nextNumber);
 
+                    // 自動連番をオンにする (JSXの挙動)
+                    if (checkAuto) checkAuto.checked = true;
+
                     updatePreview();
                 });
 
@@ -594,6 +778,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     // ダブルクリック：クリックしたファイルと「全く同じ連番」をセット (同名・枝番追加用)
                     const seqRaw = parseInt(item.components.seqNum, 10);
                     if (inputSeqNum) setFieldValue(inputSeqNum, isNaN(seqRaw) ? item.components.seqNum : seqRaw);
+                    
+                    // 自動連番をオフにする (JSXの挙動)
+                    if (checkAuto) checkAuto.checked = false;
+
                     updatePreview();
                 });
                 fileListEl.appendChild(div);
@@ -743,7 +931,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 folderEntry: currentFolderEntry,
                 fileName: finalName,
                 prefix: inputPrefix ? inputPrefix.value : "",
-                group: inputGroup ? inputGroup.value : ""
+                group: inputGroup ? inputGroup.value : "",
+                additionalFolderEntry: (checkAdditional && checkAdditional.checked) ? window.currentAdditionalFolderEntry : null
             };
             console.log("[OK] pendingSave set, closing dialog with 'save'");
             document.getElementById("main-dialog").close("save");
@@ -782,7 +971,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 folderEntry: currentFolderEntry,
                 fileName: finalName,
                 prefix: inputPrefix ? inputPrefix.value : "",
-                group: inputGroup ? inputGroup.value : ""
+                group: inputGroup ? inputGroup.value : "",
+                additionalFolderEntry: (checkAdditional && checkAdditional.checked) ? window.currentAdditionalFolderEntry : null
             };
             console.log("[OVERWRITE] pendingSave set, closing dialog with 'save'");
             document.getElementById("main-dialog").close("save");
