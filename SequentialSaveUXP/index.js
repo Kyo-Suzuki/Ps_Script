@@ -1002,14 +1002,10 @@ document.addEventListener("DOMContentLoaded", () => {
             const docName = app.activeDocument.name;
             const finalName = docName.toLowerCase().endsWith(".psd") ? docName : docName + ".psd";
 
-            // 重複チェック（確認）
+            // 重複チェック（既に存在する場合のみ確認）
             const isDuplicate = cachedProcessedFiles.some(f => f.name.toLowerCase() === finalName.toLowerCase());
             if (isDuplicate) {
                 const res = await showConfirmDialog(`現在のドキュメント名 "${finalName}" で上書き保存しますか？`);
-                if (!res) return;
-            } else {
-                // 重複がなくても一応確認
-                const res = await showConfirmDialog(`現在のフォルダに "${finalName}" として保存しますか？`);
                 if (!res) return;
             }
 
