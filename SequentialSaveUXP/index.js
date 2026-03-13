@@ -142,13 +142,30 @@ async function doSaveAfterDialog() {
             // 2回目の保存（追加保存先）があれば実行
             if (additionalFolderEntry) {
                 try {
-                    console.log("[SAVE] Saving to additional folder (via DOM saveAs Copy)...");
+                    console.log("[SAVE] Saving to additional folder (reverting to batchPlay)...");
                     const addFileEntry = await additionalFolderEntry.createFile(fileName, { overwrite: true });
-                    // DOM APIを使うことで確実にコピー保存（パス固定）を行う
-                    await app.activeDocument.saveAs(addFileEntry, {
-                        maximizeCompatibility: true,
-                        saveAsCopy: true
-                    });
+                    const addToken = await fs.createSessionToken(addFileEntry);
+                    await batchPlay(
+                        [
+                            {
+                                "_obj": "save",
+                                "as": {
+                                    "_obj": "photoshop35Format",
+                                    "maximizeCompatibility": true
+                                },
+                                "in": {
+                                    "_path": addToken,
+                                    "_kind": "local"
+                                },
+                                "copy": true, // コピーとして保存し、メインドキュメントの場所を維持
+                                "lowerCase": true,
+                                "_options": {
+                                    "dialogOptions": "dontDisplay"
+                                }
+                            }
+                        ],
+                        {}
+                    );
                     console.log("[SAVE] Additional save finished successfully.");
                 } catch (e) {
                     console.error("[SAVE] Additional save failed:", e);
