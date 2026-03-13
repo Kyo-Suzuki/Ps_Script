@@ -244,7 +244,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const confirmMsg = document.getElementById("confirm-msg");
     const btnConfirmYes = document.getElementById("btn-confirm-yes");
     const btnConfirmNo = document.getElementById("btn-confirm-no");
-    
+
     // リネームダイアログ用
     const renameDialog = document.getElementById("rename-dialog");
     const inputRename = document.getElementById("input-rename");
@@ -689,7 +689,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const oldName = selectedItem.textContent;
             const oldNameNoExt = oldName.replace(/\.psd$/i, "");
-            
+
             // ファイルオブジェクトの取得（cachedProcessedFilesから探す）
             const targetInfo = cachedProcessedFiles.find(f => f.name === oldName);
             if (!targetInfo || !targetInfo.file) {
@@ -701,10 +701,10 @@ document.addEventListener("DOMContentLoaded", () => {
             if (newNameNoExt === null || newNameNoExt.trim() === "" || newNameNoExt === oldNameNoExt) return;
 
             const newName = newNameNoExt.trim() + ".psd";
-            
+
             // 重複チェック (自分自身の大文字小文字違いのみの場合は除外)
-            const isNameTakenByOthers = cachedProcessedFiles.some(f => 
-                f.name.toLowerCase() === newName.toLowerCase() && 
+            const isNameTakenByOthers = cachedProcessedFiles.some(f =>
+                f.name.toLowerCase() === newName.toLowerCase() &&
                 f.name.toLowerCase() !== oldName.toLowerCase()
             );
 
@@ -717,12 +717,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 // UXP互換性の高い moveTo を使用してリネームを実現
                 // 自分自身のケース変更なら確実に上書き動作を許可する
                 const isCaseOnlyChange = oldName.toLowerCase() === newName.toLowerCase();
-                await targetInfo.file.moveTo(currentFolderEntry, { 
-                    newName: newName, 
-                    overwrite: isCaseOnlyChange 
+                await targetInfo.file.moveTo(currentFolderEntry, {
+                    newName: newName,
+                    overwrite: isCaseOnlyChange
                 });
                 console.log(`[RENAME] Success (via moveTo): ${oldName} -> ${newName}`);
-                
+
                 // リスト更新
                 if (currentFolderEntry) await updateFileList(currentFolderEntry);
             } catch (err) {
@@ -735,7 +735,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         if (currentFolderEntry) await updateFileList(currentFolderEntry);
                         return; // 成功とみなして終了
                     }
-                } catch (e) {}
+                } catch (e) { }
 
                 app.showAlert("リネームに失敗しました。同名のファイルが既にあるか、アクセス権限の問題があります。\n" + err.message);
             }
@@ -758,14 +758,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            const res = await showConfirmDialog(`ファイル "${fileName}" を物理削除しますか？\nこの操作は元に戻せません。`);
+            const res = await showConfirmDialog(`ファイル "${fileName}" を削除しますか？\nこの操作は元に戻せません。`);
             if (!res) return;
 
             try {
                 // UXP API での削除
                 await targetInfo.file.delete();
                 console.log(`[DELETE] Success: ${fileName}`);
-                
+
                 // リスト更新
                 if (currentFolderEntry) await updateFileList(currentFolderEntry);
             } catch (err) {
@@ -824,7 +824,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     // ダブルクリック：クリックしたファイルと「全く同じ連番」をセット (同名・枝番追加用)
                     const seqRaw = parseInt(item.components.seqNum, 10);
                     if (inputSeqNum) setFieldValue(inputSeqNum, isNaN(seqRaw) ? item.components.seqNum : seqRaw);
-                    
+
                     // 自動連番をオフにする (JSXの挙動)
                     if (checkAuto) checkAuto.checked = false;
 
