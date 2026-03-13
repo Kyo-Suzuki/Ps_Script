@@ -157,7 +157,7 @@ async function doSaveAfterDialog() {
                                     "_path": addToken,
                                     "_kind": "local"
                                 },
-                                "saveAsCopy": true, // メインのパスを維持するためコピーとして保存
+                                "copy": true, // 正確なキー：メインの順序を維持
                                 "lowerCase": true,
                                 "_options": {
                                     "dialogOptions": "dontDisplay"
@@ -684,14 +684,14 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             try {
-                // UXP API でのリネーム
-                await targetInfo.file.rename(newName, { overwrite: false });
-                console.log(`[RENAME] Success: ${oldName} -> ${newName}`);
+                // UXP互換性の高い moveTo を使用してリネームを実現
+                await targetInfo.file.moveTo(currentFolderEntry, { newName: newName, overwrite: false });
+                console.log(`[RENAME] Success (via moveTo): ${oldName} -> ${newName}`);
                 
                 // リスト更新
                 if (currentFolderEntry) await updateFileList(currentFolderEntry);
             } catch (err) {
-                app.showAlert("リネーム中にエラーが発生しました。\n" + err.message);
+                app.showAlert("リネームに失敗しました。同名のファイルが既にあるか、アクセス権限の問題があります。\n" + err.message);
             }
         });
     }
