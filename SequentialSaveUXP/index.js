@@ -251,25 +251,49 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnRenameOk = document.getElementById("btn-rename-ok");
     const btnRenameCancel = document.getElementById("btn-rename-cancel");
 
-    // ====== Enterキーの制御 ======
+    // ====== ダイアログ共通制御 (最前面のダイアログを特定) ======
+    const getActiveDialog = () => {
+        const dialogs = [
+            document.getElementById("rename-dialog"),
+            document.getElementById("confirm-dialog"),
+            document.getElementById("main-dialog")
+        ];
+        // .open が true かつ、DOM上で存在し表示されているものを優先順（前面順）で返す
+        return dialogs.find(d => d && d.open);
+    };
+
     document.addEventListener("keydown", (e) => {
-        const dialog = document.getElementById("main-dialog");
-        if (!dialog || !dialog.open) return;
+        const activeDialog = getActiveDialog();
+        if (!activeDialog) return;
 
+        // Escapeキー：ダイアログを閉じる
+        if (e.key === "Escape") {
+            // main-dialog はキャンセルボタンと同じ挙動
+            if (activeDialog.id === "main-dialog") {
+                btnCancel.click();
+            } else {
+                activeDialog.close("cancel");
+            }
+            return;
+        }
+
+        // Enterキー：各ダイアログの「肯定」ボタンをクリック
         if (e.key === "Enter") {
-            const isButton = ["SP-BUTTON", "BUTTON"].includes(e.target.tagName);
-
-            if (isButton) {
-                // ボタン上でのEnterは「妨害」し、一切の動作をさせない（事故防止）
-                e.preventDefault();
-                e.stopPropagation();
+            // ボタン自体にフォーカスがある場合は、ブラウザのデフォルト挙動（そのボタンの発火）を優先するため何もしない
+            if (["SP-BUTTON", "BUTTON"].includes(e.target.tagName)) {
                 return;
             }
 
-            // ボタン以外では、Enterキーを「保存(OKクリック)」として扱う
             e.preventDefault();
-            const btnOk = document.getElementById("btn-ok");
-            if (btnOk) btnOk.click();
+            e.stopPropagation();
+
+            if (activeDialog.id === "rename-dialog") {
+                btnRenameOk.click();
+            } else if (activeDialog.id === "confirm-dialog") {
+                btnConfirmYes.click();
+            } else if (activeDialog.id === "main-dialog") {
+                btnOk.click();
+            }
         }
     });
 
@@ -286,24 +310,26 @@ document.addEventListener("DOMContentLoaded", () => {
             const handleYes = () => {
                 cleanup();
                 confirmDialog.close();
-                // ダイアログが完全に閉じるのを待ってから「はい」を返す
                 setTimeout(() => resolve(true), 150);
             };
             const handleNo = () => {
                 cleanup();
                 confirmDialog.close();
-                // 閉じてから「いいえ」を返す
                 setTimeout(() => resolve(false), 150);
             };
             const cleanup = () => {
                 btnConfirmYes.removeEventListener("click", handleYes);
                 btnConfirmNo.removeEventListener("click", handleNo);
+                confirmDialog.removeEventListener("close", handleNo);
             };
 
             btnConfirmYes.addEventListener("click", handleYes);
             btnConfirmNo.addEventListener("click", handleNo);
+            confirmDialog.addEventListener("close", handleNo, { once: true });
 
             confirmDialog.showModal();
+            // はいボタンにフォーカスを当てる
+            setTimeout(() => btnConfirmYes.focus(), 50);
         });
     }
 
