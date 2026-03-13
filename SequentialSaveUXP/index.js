@@ -142,31 +142,14 @@ async function doSaveAfterDialog() {
             // 2回目の保存（追加保存先）があれば実行
             if (additionalFolderEntry) {
                 try {
-                    console.log("[SAVE] Saving to additional folder...");
+                    console.log("[SAVE] Saving to additional folder (via DOM saveAs Copy)...");
                     const addFileEntry = await additionalFolderEntry.createFile(fileName, { overwrite: true });
-                    const addToken = await fs.createSessionToken(addFileEntry);
-                    await batchPlay(
-                        [
-                            {
-                                "_obj": "save",
-                                "as": {
-                                    "_obj": "photoshop35Format",
-                                    "maximizeCompatibility": true
-                                },
-                                "in": {
-                                    "_path": addToken,
-                                    "_kind": "local"
-                                },
-                                "copy": true, // 正確なキー：メインの順序を維持
-                                "lowerCase": true,
-                                "_options": {
-                                    "dialogOptions": "dontDisplay"
-                                }
-                            }
-                        ],
-                        {}
-                    );
-                    console.log("[SAVE] Additional save finished.");
+                    // DOM APIを使うことで確実にコピー保存（パス固定）を行う
+                    await app.activeDocument.saveAs(addFileEntry, {
+                        maximizeCompatibility: true,
+                        saveAsCopy: true
+                    });
+                    console.log("[SAVE] Additional save finished successfully.");
                 } catch (e) {
                     console.error("[SAVE] Additional save failed:", e);
                 }
@@ -676,21 +659,41 @@ document.addEventListener("DOMContentLoaded", () => {
 
             const newName = newNameNoExt.trim() + ".psd";
             
-            // 重複チェック
-            const isNameTaken = cachedProcessedFiles.some(f => f.name.toLowerCase() === newName.toLowerCase());
-            if (isNameTaken) {
-                app.showAlert(`リネーム失敗: "${newName}" は既にフォルダ内に存在します。`);
+            // 重複チェック (自分自身の大文字小文字違いのみの場合は除外)
+            const isNameTakenByOthers = cachedProcessedFiles.some(f => 
+                f.name.toLowerCase() === newName.toLowerCase() && 
+                f.name.toLowerCase() !== oldName.toLowerCase()
+            );
+
+            if (isNameTakenByOthers) {
+                app.showAlert(`リネーム失敗: "${newName}" は既に別のファイルとして存在します。`);
                 return;
             }
 
             try {
                 // UXP互換性の高い moveTo を使用してリネームを実現
-                await targetInfo.file.moveTo(currentFolderEntry, { newName: newName, overwrite: false });
+                // 自分自身のケース変更なら確実に上書き動作を許可する
+                const isCaseOnlyChange = oldName.toLowerCase() === newName.toLowerCase();
+                await targetInfo.file.moveTo(currentFolderEntry, { 
+                    newName: newName, 
+                    overwrite: isCaseOnlyChange 
+                });
                 console.log(`[RENAME] Success (via moveTo): ${oldName} -> ${newName}`);
                 
                 // リスト更新
                 if (currentFolderEntry) await updateFileList(currentFolderEntry);
             } catch (err) {
+                // [救済措置] OSやUXPの不具合で「既に存在する」とエラーを出しつつ、実際にはリネームに成功している場合がある
+                try {
+                    await new Promise(r => setTimeout(r, 300)); // ファイルシステムの反映を少し待つ
+                    const checkEntry = await currentFolderEntry.getEntry(newName);
+                    if (checkEntry) {
+                        console.log("[RENAME] Recovered: Error reported but file exists with new name.");
+                        if (currentFolderEntry) await updateFileList(currentFolderEntry);
+                        return; // 成功とみなして終了
+                    }
+                } catch (e) {}
+
                 app.showAlert("リネームに失敗しました。同名のファイルが既にあるか、アクセス権限の問題があります。\n" + err.message);
             }
         });
