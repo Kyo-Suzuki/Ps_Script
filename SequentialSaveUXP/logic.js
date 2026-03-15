@@ -17,7 +17,13 @@ function trimString(str) {
 }
 
 function extractComponents(fileName) {
-    let nameWithoutExt = decodeURIComponent(fileName).replace(/\.psd$/i, '');
+    let nameWithoutExt = fileName;
+    try {
+        nameWithoutExt = decodeURIComponent(fileName);
+    } catch (e) {
+        // デコードに失敗（%記号の不正な並び等）した場合は生の名前をそのまま使用してクラッシュを防ぐ
+    }
+    nameWithoutExt = nameWithoutExt.replace(/\.psd$/i, '');
     let prefix = "";
     let seqNum = "";
     let group = "";
