@@ -648,20 +648,18 @@ document.addEventListener("DOMContentLoaded", () => {
     if (inputBranch) {
         inputBranch.addEventListener("input", () => {
             if (inputBranch.value === "") {
-                // # 枝番がないときは元の状態に戻す (履歴や自動連番)
-                let lastPrefix = "";
-                try {
-                    const historyStr = localStorage.getItem(HISTORY_KEY_PREFIX);
-                    if (historyStr) {
-                        const historyArr = JSON.parse(historyStr);
-                        if (historyArr && historyArr.length > 0) lastPrefix = historyArr[0];
-                    }
-                } catch(e) {}
-                
-                if (inputPrefix) setFieldValue(inputPrefix, lastPrefix);
+                // # 枝番がないときはドキュメント接頭辞に準じて戻す (#1)
+                const comps = app.activeDocument ? extractComponents(app.activeDocument.name) : { prefix: "" };
+                if (inputPrefix) setFieldValue(inputPrefix, comps.prefix);
                 if (inputGroup) setFieldValue(inputGroup, "");
-                if (dropdownDigits) dropdownDigits.value = localStorage.getItem(SETTINGS_KEY_DIGITS) || "4";
-                if (dropdownSeparator) dropdownSeparator.value = localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_";
+                
+                // 設定値に戻す
+                if (dropdownDigits) {
+                    dropdownDigits.value = localStorage.getItem(SETTINGS_KEY_DIGITS) || "4";
+                }
+                if (dropdownSeparator) {
+                    dropdownSeparator.value = localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_";
+                }
                 
                 if (checkAuto) checkAuto.checked = true; // 自動判定を戻す
                 autoFillSequence();
