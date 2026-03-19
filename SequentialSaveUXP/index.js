@@ -313,10 +313,12 @@ document.addEventListener("DOMContentLoaded", () => {
                 let currentIndex = items.findIndex(item => item.classList.contains("selected"));
 
                 if (e.key === "ArrowDown") {
-                    currentIndex = (currentIndex < items.length - 1) ? currentIndex + 1 : 0;
+                    // 下限：最後尾なら止める。未選択なら先頭へ。
+                    currentIndex = (currentIndex < items.length - 1) ? currentIndex + 1 : items.length - 1;
+                    if (currentIndex < 0) currentIndex = 0;
                 } else if (e.key === "ArrowUp") {
-                    // 何も選択されていない場合は0、そうでない場合は1つ上へ
-                    currentIndex = (currentIndex > 0) ? currentIndex - 1 : ((currentIndex === -1) ? 0 : items.length - 1);
+                    // 上限：先頭なら止める。未選択なら先頭へ。
+                    currentIndex = (currentIndex > 0) ? currentIndex - 1 : 0;
                 }
 
                 // 疑似クリック
