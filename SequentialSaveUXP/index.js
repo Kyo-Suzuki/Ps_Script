@@ -508,11 +508,27 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     // ====== イベントリスナー ======
+    function validateFields() {
+        const invalidChars = /[#\/\\:*?"<>|]/;
+        [inputPrefix, inputSeqNum, inputGroup, inputBranch].forEach(el => {
+            if (!el) return;
+            if (invalidChars.test(el.value)) {
+                el.invalid = true;
+                el.style.borderColor = "red";
+                el.style.backgroundColor = "rgba(255,0,0,0.1)";
+            } else {
+                el.invalid = false;
+                el.style.borderColor = "";
+                el.style.backgroundColor = "";
+            }
+        });
+    }
+
     if (inputPrefix) {
-        inputPrefix.addEventListener("input", () => { autoFillSequence(); updatePreview(); });
+        inputPrefix.addEventListener("input", () => { validateFields(); autoFillSequence(); updatePreview(); });
     }
     [inputSeqNum, inputGroup, inputBranch].forEach(el => {
-        if (el) el.addEventListener("input", updatePreview);
+        if (el) el.addEventListener("input", () => { validateFields(); updatePreview(); });
     });
     // ネイティブ select は change イベントが確実に発火する
     if (dropdownSeparator) dropdownSeparator.addEventListener("change", () => { updatePreview(); });
@@ -525,6 +541,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 再表示時などに外部から初期化するための関数をグローバルに登録
     window.triggerInitialSetup = async () => {
+        // [ADD] 入力欄を消去 (#13)
+        if (inputPrefix) setFieldValue(inputPrefix, "");
+        if (inputSeqNum) setFieldValue(inputSeqNum, "");
+        if (inputGroup) setFieldValue(inputGroup, "");
+        if (inputBranch) setFieldValue(inputBranch, "");
+        validateFields(); // 初期化時にバリデーション状態もリセット
+
+        // [ADD] ドキュメント名を控えめに表示 (#19)
+        const docNameEl = document.getElementById("current-doc-name");
+        if (docNameEl) {
+            try {
+                docNameEl.textContent = app.activeDocument ? app.activeDocument.name : "ドキュメントが開かれていません";
+            } catch (e) {
+                docNameEl.textContent = "ドキュメントが開かれていません";
+            }
+        }
+
         // 現在のフォルダが設定されている場合はリストを更新
         if (currentFolderEntry) {
             await updateFileList(currentFolderEntry);

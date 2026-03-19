@@ -17,7 +17,7 @@
             gap: 10px;
             padding: 15px;
             width: 700px;
-            height: 800px;
+            max-height: 90vh;
         }
 
         .row {
@@ -120,7 +120,8 @@
 
 <body>
     <dialog id="main-dialog">
-        <form method="dialog" class="dialog-container" style="padding-top: 0;">
+        <form method="dialog" class="dialog-container" style="padding-top: 10px;">
+            <div id="current-doc-name" style="font-size: 10px; color: #999; text-align: right; min-height: 12px; margin-bottom: -5px;"></div>
 
             <!-- 保存先フォルダ -->
             <fieldset class="panel">
@@ -136,7 +137,7 @@
             <!-- フォルダ内のPSDファイル一覧 -->
             <fieldset class="panel" style="flex-grow: 1; display: flex; flex-direction: column;">
                 <legend>フォルダ内のPSDファイル一覧</legend>
-                <div class="row" style="flex-grow: 1; align-items: stretch; height: 400px;">
+                <div class="row" style="flex-grow: 1; align-items: stretch; min-height: 200px;">
                     <div class="file-list-container"
                         style="flex-grow: 1; height: 100%; overflow-y: scroll; overflow-x: hidden; border: 1px solid #444; background: #2f2f2f;">
                         <div id="file-list" class="file-list" style="display: flex; flex-direction: column;">
@@ -174,26 +175,26 @@
                 <div class="row">
                     <sp-textfield id="input-prefix" style="width: 180px;"></sp-textfield>
                     <sp-textfield id="input-seqnum" style="width: 60px;"></sp-textfield>
-                    <div style="width: 15px; text-align: center;">-</div>
+                    <div style="width: 15px; text-align: center; color: #b0b0b0;">-</div>
                     <sp-textfield id="input-group" style="width: 180px;"></sp-textfield>
                     <div class="row" style="width: 180px; gap: 5px;">
-                        <select id="dropdown-separator" class="dark-select" style="width: 55px;">
+                        <select id="dropdown-separator" class="dark-select" tabindex="-1" style="width: 55px;">
                             <option value="_" selected>_</option>
-                            <option value="-">-</option>
+                            <option value="-">- </option>
                             <option value="none">(なし)</option>
                         </select>
                         <sp-textfield id="input-branch" style="flex-grow: 1;"></sp-textfield>
-                        <span>.psd</span>
+                        <span style="color: #b0b0b0;">.psd</span>
                     </div>
                 </div>
                 <!-- 履歴と自動チェックボックス行 -->
                 <div class="row" style="margin-top: 5px;">
-                    <select id="dropdown-prefix-history" class="dark-select" style="width: 180px;">
+                    <select id="dropdown-prefix-history" class="dark-select" tabindex="-1" style="width: 180px;">
                         <option value="">(履歴なし)</option>
                     </select>
                     <sp-checkbox id="check-auto" checked style="width: 60px;">自動</sp-checkbox>
                     <div style="width: 15px;"></div>
-                    <select id="dropdown-group-history" class="dark-select" style="width: 180px;">
+                    <select id="dropdown-group-history" class="dark-select" tabindex="-1" style="width: 180px;">
                         <option value="">(履歴なし)</option>
                     </select>
                 </div>
@@ -227,7 +228,7 @@
             <div style="margin-top: 5px;">
                 <sp-checkbox id="check-additional">指定した別のディレクトリにも保存する</sp-checkbox>
                 <div class="row" style="margin-top: 5px; padding-left: 20px;">
-                    <span style="font-size: 12px; width: 60px;">追加保存先:</span>
+                    <span style="font-size: 12px; width: 60px; color: #b0b0b0;">追加保存先:</span>
                     <sp-textfield id="additional-folder-path" readonly disabled style="flex-grow: 1;"></sp-textfield>
                     <sp-button id="btn-browse-additional" variant="secondary" disabled>参照...</sp-button>
                 </div>
@@ -235,7 +236,7 @@
 
             <!-- コントロールボタン群 -->
             <div class="row" style="justify-content: center; margin-top: 15px; gap: 15px;">
-                <sp-button id="btn-ok" variant="secondary" style="width: 80px;">OK</sp-button>
+                <sp-button id="btn-ok" variant="cta" style="width: 80px;">OK</sp-button>
                 <sp-button id="btn-cancel" variant="secondary" style="width: 80px;">キャンセル</sp-button>
                 <sp-button id="btn-clear-history" variant="secondary" style="width: 100px;">履歴を消去</sp-button>
                 <sp-button id="btn-overwrite" variant="secondary" style="width: 100px;">同名保存</sp-button>
