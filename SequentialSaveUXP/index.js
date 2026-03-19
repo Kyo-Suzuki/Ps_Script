@@ -297,6 +297,36 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
+    // ====== #14 リスト表示中の上下キーナビゲーション ======
+    const fileListContainerEl = document.getElementById("file-list-container");
+    if (fileListContainerEl) {
+        fileListContainerEl.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const fileListEl = document.getElementById("file-list");
+                if (!fileListEl) return;
+                const items = Array.from(fileListEl.querySelectorAll(".file-item"));
+                if (!items.length) return;
+
+                let currentIndex = items.findIndex(item => item.classList.contains("selected"));
+
+                if (e.key === "ArrowDown") {
+                    currentIndex = (currentIndex < items.length - 1) ? currentIndex + 1 : 0;
+                } else if (e.key === "ArrowUp") {
+                    // 何も選択されていない場合は0、そうでない場合は1つ上へ
+                    currentIndex = (currentIndex > 0) ? currentIndex - 1 : ((currentIndex === -1) ? 0 : items.length - 1);
+                }
+
+                // 疑似クリック
+                items[currentIndex].click();
+                
+                // 画面外の場合はスクロールして見えるようにする
+                items[currentIndex].scrollIntoView({ block: "nearest" });
+            }
+        });
+    }
 
     /**
      * UXPにはwindow.confirmがないため、自作ダイアログで確認
@@ -426,6 +456,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
         if (previewFilename) {
             previewFilename.innerHTML = `${prefix}${paddedSeq}${group}${branch}.psd`;
+        }
+
+        // #6 同一接頭辞ファイル数のカウント更新
+        const prefixCountEl = document.getElementById("text-prefix-count");
+        if (prefixCountEl) {
+            const count = cachedProcessedFiles.filter(item => item.components.prefix === prefix).length;
+            prefixCountEl.textContent = `同一接頭辞ファイル数: ${count}`;
         }
     };
 
@@ -667,6 +704,30 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
+        // #7 スクリプト起動時のカレントフォルダの設定
+        if (!currentFolderEntry) {
+            try {
+                // localStorage に保持した永続トークンからの復元を試みる
+                const token = localStorage.getItem("seqSave_lastFolderToken");
+                if (token) {
+                    const folder = await fs.getEntryForPersistentToken(token);
+                    if (folder && folder.isFolder) currentFolderEntry = folder;
+                }
+            } catch (e) {}
+
+            // トークンが無い・失敗した場合は、アクティブドキュメントのパスからの復旧を試みる
+            if (!currentFolderEntry && app.activeDocument && app.activeDocument.path) {
+                try {
+                    const docPath = app.activeDocument.path;
+                    const isWin = docPath.indexOf("\\") > -1;
+                    const sep = isWin ? "\\" : "/";
+                    const folderPath = docPath.substring(0, docPath.lastIndexOf(sep));
+                    const folder = await fs.getEntryWithUrl(folderPath);
+                    if (folder && folder.isFolder) currentFolderEntry = folder;
+                } catch (e) {}
+            }
+        }
+
         // アクティブドキュメントが見つからなかった（＝開いていない）場合のみ、履歴から復元する
         if (!prefixInitialized) {
             try {
@@ -689,8 +750,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // 現在のフォルダが設定されている場合はリストを更新
         if (currentFolderEntry) {
+            if (folderPathInput) setFieldValue(folderPathInput, currentFolderEntry.nativePath);
             await updateFileList(currentFolderEntry);
         }
+
         loadHistory();
         autoFillSequence();
         updatePreview();
@@ -939,6 +1002,18 @@ document.addEventListener("DOMContentLoaded", () => {
     // ====== ファイルリスト更新 ======
     async function updateFileList(folder) {
         try {
+            // #7 フォルダを正常に開いたタイミングでトークンを永続化保存
+            try {
+                const token = await fs.createPersistentToken(folder);
+                localStorage.setItem("seqSave_lastFolderToken", token);
+            } catch (e) {}
+
+            // #9 読み込み中表示
+            const fileListEl = document.getElementById("file-list");
+            if (fileListEl) {
+                fileListEl.innerHTML = `<div class="file-item" style="color: #ccc; padding: 10px; cursor: default; background: transparent;">読み込み中...</div>`;
+            }
+
             const entries = await folder.getEntries();
             const psdFiles = entries.filter(e => e.isFile && e.name.toLowerCase().endsWith(".psd"));
             const processedFiles = psdFiles.map(f => ({
@@ -955,7 +1030,6 @@ document.addEventListener("DOMContentLoaded", () => {
                 sortedFiles = sortedFiles.reverse();
             }
 
-            const fileListEl = document.getElementById("file-list");
             if (!fileListEl) return;
 
             fileListEl.innerHTML = "";
