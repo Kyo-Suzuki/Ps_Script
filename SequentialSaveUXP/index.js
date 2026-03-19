@@ -376,6 +376,8 @@ document.addEventListener("DOMContentLoaded", () => {
     let cachedProcessedFiles = [];
     let currentFolderEntry = null;
     let isSortDescending = true; // デフォルトは降順
+    let lastClickedItem = null; // #15追跡用
+    let isDblClickMode = false; // #15追跡用
 
     // ====== 桁数取得（ネイティブselect） ======
     const getDigits = () => {
@@ -417,12 +419,25 @@ document.addEventListener("DOMContentLoaded", () => {
         if (branchVal && dropdownSeparator) {
             let sepVal = getSelectValue(dropdownSeparator, "_");
             const actualSep = sepVal === "none" ? "" : sepVal;
-            branch = actualSep + branchVal;
+            // #2 枝番部分のみ強調
+            branch = `<span style="font-weight: bold; color: #FFD700;">${actualSep}${branchVal}</span>`;
         }
 
         if (previewFilename) {
-            previewFilename.textContent = `${prefix}${paddedSeq}${group}${branch}.psd`;
+            previewFilename.innerHTML = `${prefix}${paddedSeq}${group}${branch}.psd`;
         }
+    };
+
+    // ====== アクティブドキュメントから自動フィル (#1) ======
+    const autoFillFromActiveDoc = () => {
+        if (!app.activeDocument) return;
+        const comps = extractComponents(app.activeDocument.name);
+        if (inputPrefix) setFieldValue(inputPrefix, comps.prefix);
+        if (inputSeqNum) setFieldValue(inputSeqNum, comps.seqNum);
+        if (dropdownDigits && comps.seqNum !== "") {
+            dropdownDigits.value = String(comps.seqNum.length);
+        }
+        if (checkAuto) checkAuto.checked = false; // 手動モードへ (#5)
     };
 
     // ====== 自動連番：sp-textfieldには setAttribute で描画を強制 ======
@@ -439,6 +454,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // ====== 履歴機能（localStorageを使用） ======
     const HISTORY_KEY_PREFIX = "seqSave_prefixHistory";
     const HISTORY_KEY_GROUP = "seqSave_groupHistory";
+    const SETTINGS_KEY_SEPARATOR = "seqSave_settings_separator";
+    const SETTINGS_KEY_DIGITS = "seqSave_settings_digits";
     const dropdownPrefixHistory = document.getElementById("dropdown-prefix-history");
     const dropdownGroupHistory = document.getElementById("dropdown-group-history");
 
@@ -485,6 +502,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (groups.length > 10) groups.pop(); // 最新10件
                 localStorage.setItem(HISTORY_KEY_GROUP, JSON.stringify(groups));
             }
+            // 保存時（手動）に現在の桁数と区切り文字も恒久保存 (#8, #12)
+            if (dropdownDigits) localStorage.setItem(SETTINGS_KEY_DIGITS, dropdownDigits.value);
+            if (dropdownSeparator) localStorage.setItem(SETTINGS_KEY_SEPARATOR, dropdownSeparator.value);
+
             loadHistory();
         } catch (e) {
             console.error("履歴の保存エラー", e);
@@ -513,11 +534,16 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     if (btnClearHistory) {
-        btnClearHistory.addEventListener("click", () => {
+        btnClearHistory.addEventListener("click", async () => {
+            const res = await showConfirmDialog("履歴とすべての設定情報を消去しますか？");
+            if (!res) return;
             localStorage.removeItem(HISTORY_KEY_PREFIX);
             localStorage.removeItem(HISTORY_KEY_GROUP);
+            localStorage.removeItem(SETTINGS_KEY_SEPARATOR);
+            localStorage.removeItem(SETTINGS_KEY_DIGITS);
+            localStorage.removeItem("seqSave_lastFolder"); // #7フォールバック用
             loadHistory();
-            app.showAlert("履歴を消去しました。");
+            app.showAlert("全ての設定と履歴を消去しました。");
         });
     }
 
@@ -556,13 +582,38 @@ document.addEventListener("DOMContentLoaded", () => {
     if (inputPrefix) {
         inputPrefix.addEventListener("input", () => { validateFields(); autoFillSequence(); updatePreview(); });
     }
-    [inputSeqNum, inputGroup, inputBranch].forEach(el => {
-        if (el) el.addEventListener("input", () => { validateFields(); updatePreview(); });
-    });
+    if (inputSeqNum) {
+        inputSeqNum.addEventListener("input", () => {
+            if (checkAuto) checkAuto.checked = false; // #5 手動入力で自動チェックを外す
+            validateFields();
+            updatePreview();
+        });
+    }
+    if (inputGroup) {
+        inputGroup.addEventListener("input", () => { validateFields(); updatePreview(); });
+    }
+    if (inputBranch) {
+        inputBranch.addEventListener("input", () => {
+            autoFillFromActiveDoc(); // #1 枝番入力で現在のドキュメント基準にフィル
+            validateFields();
+            updatePreview();
+        });
+    }
     // ネイティブ select は change イベントが確実に発火する
-    if (dropdownSeparator) dropdownSeparator.addEventListener("change", () => { updatePreview(); });
+    if (dropdownSeparator) {
+        dropdownSeparator.addEventListener("change", () => {
+            // 手動変更時は保存 (#12)
+            localStorage.setItem(SETTINGS_KEY_SEPARATOR, dropdownSeparator.value);
+            updatePreview();
+        });
+    }
     if (dropdownDigits) {
-        dropdownDigits.addEventListener("change", () => { autoFillSequence(); updatePreview(); });
+        dropdownDigits.addEventListener("change", () => {
+            // 手動変更時は保存 (#8)
+            localStorage.setItem(SETTINGS_KEY_DIGITS, dropdownDigits.value);
+            autoFillSequence();
+            updatePreview();
+        });
     }
     if (checkAuto) {
         checkAuto.addEventListener("change", () => { autoFillSequence(); updatePreview(); });
@@ -579,13 +630,31 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // [ADD] ドキュメント名を控えめに表示 (#19)
         const docNameEl = document.getElementById("current-doc-name");
+        
+        // #8 初期桁数・区切り文字の決定ロジック
+        let initialDigits = localStorage.getItem(SETTINGS_KEY_DIGITS) || "4";
+        const savedSep = localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_";
+        if (dropdownSeparator) dropdownSeparator.value = savedSep;
+
         if (docNameEl) {
             try {
-                docNameEl.textContent = app.activeDocument ? app.activeDocument.name : "ドキュメントが開かれていません";
+                if (app.activeDocument) {
+                    docNameEl.textContent = app.activeDocument.name;
+                    // #8 アクティブドキュメントの連番から桁数を優先判定
+                    const comps = extractComponents(app.activeDocument.name);
+                    if (comps.seqNum !== "") {
+                        initialDigits = String(comps.seqNum.length);
+                    }
+                } else {
+                    docNameEl.textContent = "ドキュメントが開かれていません";
+                }
             } catch (e) {
                 docNameEl.textContent = "ドキュメントが開かれていません";
             }
         }
+
+        // #8 判定した桁数をUIに反映
+        if (dropdownDigits) dropdownDigits.value = initialDigits;
 
         // 現在のフォルダが設定されている場合はリストを更新
         if (currentFolderEntry) {
@@ -864,12 +933,32 @@ document.addEventListener("DOMContentLoaded", () => {
                 div.className = "file-item";
                 div.textContent = item.name;
                 div.addEventListener("click", () => {
+                    // #15 別のファイルを選択
+                    const isSameFile = (lastClickedItem === item);
+
+                    // 同一ファイルかつダブルクリックモード中なら無視（状態維持）
+                    if (isDblClickMode && isSameFile) return;
+
+                    isDblClickMode = false;
+                    lastClickedItem = item;
+
                     document.querySelectorAll(".file-item").forEach(el => el.classList.remove("selected"));
                     div.classList.add("selected");
 
                     // 接頭辞とグループをセット
                     if (inputPrefix) setFieldValue(inputPrefix, item.components.prefix);
-                    if (inputGroup) setFieldValue(inputGroup, item.components.group);
+                    if (inputGroup) setFieldValue(inputGroup, ""); // シングルクリック時はグループクリア
+                    if (inputBranch) setFieldValue(inputBranch, ""); // シングルクリック時は枝番クリア
+
+                    // #12 区切り文字を保存されている設定値に戻す
+                    if (dropdownSeparator) {
+                        dropdownSeparator.value = localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_";
+                    }
+
+                    // #4 桁数ドロップダウンの更新
+                    if (dropdownDigits && item.components.seqNum !== "") {
+                        dropdownDigits.value = String(item.components.seqNum.length);
+                    }
 
                     // シングルクリック：その接頭辞における「次の最大連番」を算出してセット
                     const digits = getDigits();
@@ -883,9 +972,35 @@ document.addEventListener("DOMContentLoaded", () => {
                 });
 
                 div.addEventListener("dblclick", () => {
-                    // ダブルクリック：クリックしたファイルと「全く同じ連番」をセット (同名・枝番追加用)
+                    isDblClickMode = true; // #15フラグ
+                    lastClickedItem = item;
+
+                    document.querySelectorAll(".file-item").forEach(el => el.classList.remove("selected"));
+                    div.classList.add("selected");
+
+                    if (inputPrefix) setFieldValue(inputPrefix, item.components.prefix);
                     const seqRaw = parseInt(item.components.seqNum, 10);
                     if (inputSeqNum) setFieldValue(inputSeqNum, isNaN(seqRaw) ? item.components.seqNum : seqRaw);
+                    
+                    // #12 枝番・グループ・区切り文字もフィル
+                    if (inputGroup) setFieldValue(inputGroup, item.components.group);
+                    if (inputBranch) setFieldValue(inputBranch, item.components.branch);
+                    
+                    if (dropdownSeparator) {
+                        // 区切り文字の成分抽出（JSX移植）
+                        const rawName = item.name.replace(/\.psd$/i, "");
+                        if (item.components.branch !== "") {
+                            const idx = rawName.lastIndexOf(item.components.branch);
+                            if (idx > 0) {
+                                const sep = rawName.charAt(idx - 1);
+                                if (sep === "_" || sep === "-") {
+                                    dropdownSeparator.value = sep;
+                                } else {
+                                    dropdownSeparator.value = "none";
+                                }
+                            }
+                        }
+                    }
 
                     // 自動連番をオフにする (JSXの挙動)
                     if (checkAuto) checkAuto.checked = false;
