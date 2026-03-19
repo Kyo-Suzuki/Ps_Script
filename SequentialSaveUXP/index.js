@@ -622,10 +622,13 @@ document.addEventListener("DOMContentLoaded", () => {
     // 再表示時などに外部から初期化するための関数をグローバルに登録
     window.triggerInitialSetup = async () => {
         // [ADD] 入力欄を消去 (#13)
+        // 一旦空にしてから、適切な初期値を割り当てる
         if (inputPrefix) setFieldValue(inputPrefix, "");
         if (inputSeqNum) setFieldValue(inputSeqNum, "");
         if (inputGroup) setFieldValue(inputGroup, "");
         if (inputBranch) setFieldValue(inputBranch, "");
+        if (checkAuto) checkAuto.checked = true; // デフォルトは自動に戻す
+
         validateFields(); // 初期化時にバリデーション状態もリセット
 
         // [ADD] ドキュメント名を控えめに表示 (#19)
@@ -636,12 +639,20 @@ document.addEventListener("DOMContentLoaded", () => {
         const savedSep = localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_";
         if (dropdownSeparator) dropdownSeparator.value = savedSep;
 
+        let initialPrefix = "";
+        let prefixInitialized = false; // #1 空の接頭辞かどうかを区別するフラグ
+
         if (docNameEl) {
             try {
                 if (app.activeDocument) {
                     docNameEl.textContent = app.activeDocument.name;
                     // #8 アクティブドキュメントの連番から桁数を優先判定
                     const comps = extractComponents(app.activeDocument.name);
+                    
+                    // ドキュメントの情報が取れた場合は、たとえ空("")でもそれを正とする
+                    initialPrefix = comps.prefix;
+                    prefixInitialized = true;
+
                     if (comps.seqNum !== "") {
                         initialDigits = String(comps.seqNum.length);
                     }
@@ -652,6 +663,22 @@ document.addEventListener("DOMContentLoaded", () => {
                 docNameEl.textContent = "ドキュメントが開かれていません";
             }
         }
+
+        // アクティブドキュメントが見つからなかった（＝開いていない）場合のみ、履歴から復元する
+        if (!prefixInitialized) {
+            try {
+                const historyStr = localStorage.getItem(HISTORY_KEY_PREFIX);
+                if (historyStr) {
+                    const historyArr = JSON.parse(historyStr);
+                    if (historyArr && historyArr.length > 0) {
+                        initialPrefix = historyArr[0];
+                    }
+                }
+            } catch(e) {}
+        }
+
+        // 接頭辞をセット (空文字であってもそれを状態として扱う)
+        if (inputPrefix) setFieldValue(inputPrefix, initialPrefix);
 
         // #8 判定した桁数をUIに反映
         if (dropdownDigits) dropdownDigits.value = initialDigits;
