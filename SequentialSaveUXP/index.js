@@ -378,6 +378,7 @@ document.addEventListener("DOMContentLoaded", () => {
     let isSortDescending = true; // デフォルトは降順
     let lastClickedItem = null; // #15追跡用
     let isDblClickMode = false; // #15追跡用
+    let selectedFileItemEl = null; // #23パフォーマンス改善用
 
     // ====== 桁数取得（ネイティブselect） ======
     const getDigits = () => {
@@ -640,6 +641,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (dropdownSeparator) dropdownSeparator.value = savedSep;
 
         let initialPrefix = "";
+        let initialGroup = ""; // #26
         let prefixInitialized = false; // #1 空の接頭辞かどうかを区別するフラグ
 
         if (docNameEl) {
@@ -651,6 +653,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     
                     // ドキュメントの情報が取れた場合は、たとえ空("")でもそれを正とする
                     initialPrefix = comps.prefix;
+                    initialGroup = comps.group; // #26
                     prefixInitialized = true;
 
                     if (comps.seqNum !== "") {
@@ -679,6 +682,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // 接頭辞をセット (空文字であってもそれを状態として扱う)
         if (inputPrefix) setFieldValue(inputPrefix, initialPrefix);
+        if (inputGroup && initialGroup) setFieldValue(inputGroup, initialGroup); // #26
 
         // #8 判定した桁数をUIに反映
         if (dropdownDigits) dropdownDigits.value = initialDigits;
@@ -969,8 +973,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     isDblClickMode = false;
                     lastClickedItem = item;
 
-                    document.querySelectorAll(".file-item").forEach(el => el.classList.remove("selected"));
+                    // #23 パフォーマンス改善：直前の選択要素のみクラスを操作
+                    if (selectedFileItemEl) {
+                        selectedFileItemEl.classList.remove("selected");
+                    }
                     div.classList.add("selected");
+                    selectedFileItemEl = div;
 
                     // 接頭辞とグループをセット
                     if (inputPrefix) setFieldValue(inputPrefix, item.components.prefix);
@@ -1002,8 +1010,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     isDblClickMode = true; // #15フラグ
                     lastClickedItem = item;
 
-                    document.querySelectorAll(".file-item").forEach(el => el.classList.remove("selected"));
+                    // #23 パフォーマンス改善
+                    if (selectedFileItemEl) {
+                        selectedFileItemEl.classList.remove("selected");
+                    }
                     div.classList.add("selected");
+                    selectedFileItemEl = div;
 
                     if (inputPrefix) setFieldValue(inputPrefix, item.components.prefix);
                     const seqRaw = parseInt(item.components.seqNum, 10);
