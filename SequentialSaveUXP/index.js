@@ -480,7 +480,13 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!app.activeDocument) return;
         const comps = extractComponents(app.activeDocument.name);
         if (inputPrefix) setFieldValue(inputPrefix, comps.prefix);
-        if (inputSeqNum) setFieldValue(inputSeqNum, comps.seqNum);
+        
+        // 連番は生数字（パディングなし）をセット
+        if (inputSeqNum) {
+            const seqRaw = parseInt(comps.seqNum, 10);
+            setFieldValue(inputSeqNum, isNaN(seqRaw) ? comps.seqNum : seqRaw);
+        }
+
         if (dropdownDigits && comps.seqNum !== "") {
             dropdownDigits.value = String(comps.seqNum.length);
         }
@@ -641,7 +647,27 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (inputBranch) {
         inputBranch.addEventListener("input", () => {
-            autoFillFromActiveDoc(); // #1 枝番入力で現在のドキュメント基準にフィル
+            if (inputBranch.value === "") {
+                // # 枝番がないときは元の状態に戻す (履歴や自動連番)
+                let lastPrefix = "";
+                try {
+                    const historyStr = localStorage.getItem(HISTORY_KEY_PREFIX);
+                    if (historyStr) {
+                        const historyArr = JSON.parse(historyStr);
+                        if (historyArr && historyArr.length > 0) lastPrefix = historyArr[0];
+                    }
+                } catch(e) {}
+                
+                if (inputPrefix) setFieldValue(inputPrefix, lastPrefix);
+                if (inputGroup) setFieldValue(inputGroup, "");
+                if (dropdownDigits) dropdownDigits.value = localStorage.getItem(SETTINGS_KEY_DIGITS) || "4";
+                if (dropdownSeparator) dropdownSeparator.value = localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_";
+                
+                if (checkAuto) checkAuto.checked = true; // 自動判定を戻す
+                autoFillSequence();
+            } else {
+                autoFillFromActiveDoc(); // #1 枝番入力で現在のドキュメント基準にフィル
+            }
             validateFields();
             updatePreview();
         });
