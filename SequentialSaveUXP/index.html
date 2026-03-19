@@ -120,8 +120,8 @@
 
 <body>
     <dialog id="main-dialog">
-        <form method="dialog" class="dialog-container" style="padding-top: 10px;">
-            <div id="current-doc-name" style="font-size: 10px; color: #999; text-align: right; min-height: 12px; margin-bottom: -5px;"></div>
+        <form method="dialog" class="dialog-container" style="padding-top: 15px;">
+            <div id="current-doc-name" style="font-size: 11px; color: #aaa; text-align: left; min-height: 14px; margin-bottom: 2px; padding-left: 5px;"></div>
 
             <!-- 保存先フォルダ -->
             <fieldset class="panel">
@@ -137,7 +137,7 @@
             <!-- フォルダ内のPSDファイル一覧 -->
             <fieldset class="panel" style="flex-grow: 1; display: flex; flex-direction: column;">
                 <legend>フォルダ内のPSDファイル一覧</legend>
-                <div class="row" style="flex-grow: 1; align-items: stretch; min-height: 200px;">
+                <div class="row" style="flex-grow: 1; align-items: stretch; height: 400px;">
                     <div class="file-list-container"
                         style="flex-grow: 1; height: 100%; overflow-y: scroll; overflow-x: hidden; border: 1px solid #444; background: #2f2f2f;">
                         <div id="file-list" class="file-list" style="display: flex; flex-direction: column;">
@@ -180,7 +180,7 @@
                     <div class="row" style="width: 180px; gap: 5px;">
                         <select id="dropdown-separator" class="dark-select" tabindex="-1" style="width: 55px;">
                             <option value="_" selected>_</option>
-                            <option value="-">- </option>
+                            <option value="-">&#x2013; </option>
                             <option value="none">(なし)</option>
                         </select>
                         <sp-textfield id="input-branch" style="flex-grow: 1;"></sp-textfield>
@@ -201,7 +201,7 @@
                 <!-- 桁数行 -->
                 <div class="row" style="margin-top: 5px; align-items: center;">
                     <sp-label>桁数:</sp-label>
-                    <select id="dropdown-digits" class="dark-select" style="width: 80px;">
+                    <select id="dropdown-digits" class="dark-select" tabindex="-1" style="width: 80px;">
                         <option value="1">1桁</option>
                         <option value="2">2桁</option>
                         <option value="3">3桁</option>

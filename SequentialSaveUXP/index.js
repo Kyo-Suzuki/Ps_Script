@@ -385,6 +385,21 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // ====== プレビュー更新 ======
     const updatePreview = () => {
+        // バリデーションエラーがある場合はプレビューを更新しない
+        const fields = [inputPrefix, inputSeqNum, inputGroup, inputBranch];
+        const hasInvalid = fields.some(el => el && el.invalid);
+        if (hasInvalid) {
+            if (previewFilename) {
+                previewFilename.textContent = "INVALID INPUT";
+                previewFilename.style.color = "red";
+            }
+            return;
+        }
+
+        if (previewFilename) {
+            previewFilename.style.color = "#4DA1FF"; // 正常時の色
+        }
+
         const prefix = String(inputPrefix ? inputPrefix.value || "" : "");
         let rawSeq = String(inputSeqNum ? inputSeqNum.value || "" : "");
 
@@ -512,7 +527,22 @@ document.addEventListener("DOMContentLoaded", () => {
         const invalidChars = /[#\/\\:*?"<>|]/;
         [inputPrefix, inputSeqNum, inputGroup, inputBranch].forEach(el => {
             if (!el) return;
+            let isInvalid = false;
+            
+            // 文字バリデーション (#20)
             if (invalidChars.test(el.value)) {
+                isInvalid = true;
+            }
+            
+            // 連番の数字バリデーション (#20)
+            if (el === inputSeqNum) {
+                // 数字のみ(連番として妥当)かチェック。空文字は許容。
+                if (el.value !== "" && !/^\d+$/.test(el.value)) {
+                    isInvalid = true;
+                }
+            }
+
+            if (isInvalid) {
                 el.invalid = true;
                 el.style.borderColor = "red";
                 el.style.backgroundColor = "rgba(255,0,0,0.1)";
