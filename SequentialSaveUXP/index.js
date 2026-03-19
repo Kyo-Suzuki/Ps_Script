@@ -385,40 +385,39 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // ====== プレビュー更新 ======
     const updatePreview = () => {
-        // バリデーションエラーがある場合はプレビューを更新しない
-        const fields = [inputPrefix, inputSeqNum, inputGroup, inputBranch];
-        const hasInvalid = fields.some(el => el && el.invalid);
-        if (hasInvalid) {
-            if (previewFilename) {
-                previewFilename.textContent = "INVALID INPUT";
-                previewFilename.style.color = "red";
-            }
-            return;
-        }
-
         if (previewFilename) {
-            previewFilename.style.color = "#4DA1FF"; // 正常時の色
+            previewFilename.style.color = "#4DA1FF"; // 常に正常時の色 (#20)
         }
 
-        const prefix = String(inputPrefix ? inputPrefix.value || "" : "");
-        let rawSeq = String(inputSeqNum ? inputSeqNum.value || "" : "");
+        // 各フィールドの値を取得。invalidフラグが立っている場合は空文字として扱う (#20)
+        const getFieldValue = (el) => {
+            if (!el) return "";
+            return el.invalid ? "" : (el.value || "");
+        };
+
+        const prefix = String(getFieldValue(inputPrefix));
+        let rawSeq = String(getFieldValue(inputSeqNum));
 
         // プレビューのみゼロパディング（入力欄は触らない）
         let paddedSeq = rawSeq;
-        const numVal = parseInt(rawSeq, 10);
-        if (rawSeq !== "" && !isNaN(numVal)) {
-            const digits = getDigits();
-            const finalDigits = Math.max(digits, String(numVal).length);
-            paddedSeq = (Array(finalDigits + 1).join("0") + numVal).slice(-finalDigits);
+        if (rawSeq !== "") {
+            const numVal = parseInt(rawSeq, 10);
+            if (!isNaN(numVal)) {
+                const digits = getDigits();
+                const finalDigits = Math.max(digits, String(numVal).length);
+                paddedSeq = (Array(finalDigits + 1).join("0") + numVal).slice(-finalDigits);
+            }
         }
 
-        const group = inputGroup && inputGroup.value ? "_" + inputGroup.value : "";
+        const groupVal = getFieldValue(inputGroup);
+        const group = groupVal ? "_" + groupVal : "";
 
         let branch = "";
-        if (inputBranch && inputBranch.value && dropdownSeparator) {
+        const branchVal = getFieldValue(inputBranch);
+        if (branchVal && dropdownSeparator) {
             let sepVal = getSelectValue(dropdownSeparator, "_");
             const actualSep = sepVal === "none" ? "" : sepVal;
-            branch = actualSep + inputBranch.value;
+            branch = actualSep + branchVal;
         }
 
         if (previewFilename) {
