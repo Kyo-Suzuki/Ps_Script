@@ -98,9 +98,16 @@ entrypoints.setup({
 let pendingSave = null; // { folderEntry, fileName, prefix, group }
 
 async function doSaveAfterDialog() {
-    if (!pendingSave) return;
-    const { folderEntry, fileName, prefix, group, additionalFolderEntry } = pendingSave;
+    let { folderEntry, fileName, prefix, group, additionalFolderEntry } = pendingSave;
     pendingSave = null;
+
+    // # 追加保存先の同一チェック
+    if (additionalFolderEntry) {
+        if (additionalFolderEntry.nativePath === folderEntry.nativePath) {
+            app.showAlert("保存先のディレクトリがメインの保存先と同じです。追加保存はスキップされます。");
+            additionalFolderEntry = null;
+        }
+    }
 
     try {
         console.log("[SAVE] Starting save (post-dialog) for:", fileName);
