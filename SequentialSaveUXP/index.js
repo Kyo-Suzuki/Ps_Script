@@ -635,6 +635,7 @@ document.addEventListener("DOMContentLoaded", () => {
             lastClickedItem = null;
 
             loadHistory();
+            updateSyncButtonStatus(); // #36
             app.showAlert("全ての設定と履歴を消去しました。");
         });
     }
@@ -896,11 +897,11 @@ document.addEventListener("DOMContentLoaded", () => {
             if (folderPathInput) setFieldValue(folderPathInput, currentFolderEntry.nativePath);
             await updateFileList(currentFolderEntry);
         }
+        updateSyncButtonStatus(); // #36
 
         loadHistory();
         autoFillSequence();
         updatePreview();
-        updateSyncButtonStatus(); // #36 ボタン状態更新
 
         // [ADD] ダイアログを開いた際に確実にフォーカスを当てる
         setTimeout(() => {
