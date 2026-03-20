@@ -674,32 +674,25 @@ document.addEventListener("DOMContentLoaded", () => {
         return allValid;
     }
 
-    // ====== [追加] Enterキーによる保存動作の限定制御 (#32相当) ======
+    // ====== [修正 #32] Enterキーによる保存動作のマニュアル制御（フォーム送信の完全ブロック） ======
     document.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
             const activeEl = document.activeElement;
             if (!activeEl) return;
 
-            // ボタンそのものにフォーカスがある場合は、そのボタンの標準動作に任せる
+            // まず標準のフォーム送信挙動（画面が閉じる原因）を完全にブロック
+            e.preventDefault();
+
+            // 1. ボタンそのものにフォーカスがある場合は、そのボタンのみをクリック実行
             if (activeEl.tagName === "SP-BUTTON" || activeEl.tagName === "BUTTON") {
+                if (typeof activeEl.click === "function") activeEl.click();
                 return;
             }
 
-            // Enterを保存として扱う対象要素
-            // 1. 入力フィールド (sp-textfield)
-            // 2. チェックボックス (sp-checkbox)
-            // 3. ファイルリスト (file-list 内の選択項目)
-            const isInput = activeEl.tagName === "SP-TEXTFIELD" || activeEl.tagName === "INPUT";
-            const isCheckbox = activeEl.tagName === "SP-CHECKBOX";
-            const isFileList = activeEl.closest && activeEl.closest("#file-list");
-
-            if (isInput || isCheckbox || isFileList) {
-                // メインダイアログが表示されている場合のみ OK を押す
-                const dialog = document.getElementById("main-dialog");
-                if (dialog && dialog.open) {
-                    e.preventDefault();
-                    if (btnOk) btnOk.click();
-                }
+            // 2. それ以外の項目（入力欄、チェックボックス、リスト等）は OK 保存とみなす
+            const dialog = document.getElementById("main-dialog");
+            if (dialog && dialog.open) {
+                if (btnOk) btnOk.click();
             }
         }
     });
