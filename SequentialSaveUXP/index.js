@@ -729,15 +729,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     return;
                 }
 
-                // 自動チェックON時：枝番を消したときの復旧処理
-                if (lastClickedItem) {
-                    // リストでファイルを選択中の場合：選択ファイルの接頭辞 + 次の最大連番をセット
-                    if (inputPrefix) setFieldValue(inputPrefix, lastClickedItem.components.prefix);
-                    if (inputGroup) setFieldValue(inputGroup, lastClickedItem.components.group);
-                } else if (app.activeDocument) {
-                    // 未選択の場合：現在のドキュメント基準に戻す
+                // 自動チェックON時：枝番を消したときは「常に現在のドキュメント基準」に戻す (#33)
+                if (app.activeDocument) {
                     const comps = extractComponents(app.activeDocument.name);
                     if (inputPrefix) setFieldValue(inputPrefix, comps.prefix);
+                    // グループは一旦クリア、または必要なら comps.group にする
                     if (inputGroup) setFieldValue(inputGroup, "");
                 }
 
