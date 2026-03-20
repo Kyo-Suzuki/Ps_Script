@@ -674,7 +674,38 @@ document.addEventListener("DOMContentLoaded", () => {
         return allValid;
     }
 
+    // ====== [追加] Enterキーによる保存動作の限定制御 (#32相当) ======
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+            const activeEl = document.activeElement;
+            if (!activeEl) return;
+
+            // ボタンそのものにフォーカスがある場合は、そのボタンの標準動作に任せる
+            if (activeEl.tagName === "SP-BUTTON" || activeEl.tagName === "BUTTON") {
+                return;
+            }
+
+            // Enterを保存として扱う対象要素
+            // 1. 入力フィールド (sp-textfield)
+            // 2. チェックボックス (sp-checkbox)
+            // 3. ファイルリスト (file-list 内の選択項目)
+            const isInput = activeEl.tagName === "SP-TEXTFIELD" || activeEl.tagName === "INPUT";
+            const isCheckbox = activeEl.tagName === "SP-CHECKBOX";
+            const isFileList = activeEl.closest && activeEl.closest("#file-list");
+
+            if (isInput || isCheckbox || isFileList) {
+                // メインダイアログが表示されている場合のみ OK を押す
+                const dialog = document.getElementById("main-dialog");
+                if (dialog && dialog.open) {
+                    e.preventDefault();
+                    if (btnOk) btnOk.click();
+                }
+            }
+        }
+    });
+
     if (inputPrefix) {
+
         inputPrefix.addEventListener("input", () => { validateFields(); autoFillSequence(); updatePreview(); });
     }
     if (inputSeqNum) {
