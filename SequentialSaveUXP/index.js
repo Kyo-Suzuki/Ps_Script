@@ -777,6 +777,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 再表示時などに外部から初期化するための関数をグローバルに登録
     window.triggerInitialSetup = async () => {
+        // Photoshop バージョンチェックのデバッグ用出力 (#29)
+        const psVersion = app.version || "(unknown)";
+        const hashSupported = isPhotoshopAtLeast(26, 8);
+        console.log(`[DEBUG] Photoshop Version: ${psVersion}, Hash(#) support: ${hashSupported}`);
+
         // [ADD] 入力欄を消去 (#13)
         // 一旦空にしてから、適切な初期値を割り当てる
         if (inputPrefix) setFieldValue(inputPrefix, "");
