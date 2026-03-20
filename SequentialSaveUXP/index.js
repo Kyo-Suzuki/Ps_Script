@@ -351,7 +351,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 // 疑似クリック
                 items[currentIndex].click();
-                
+
                 // 画面外の場合はスクロールして見えるようにする
                 items[currentIndex].scrollIntoView({ block: "nearest" });
             }
@@ -501,7 +501,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (!app.activeDocument) return;
         const comps = extractComponents(app.activeDocument.name);
         if (inputPrefix) setFieldValue(inputPrefix, comps.prefix);
-        
+
         // 連番は生数字（パディングなし）をセット
         if (inputSeqNum) {
             const seqRaw = parseInt(comps.seqNum, 10);
@@ -643,12 +643,12 @@ document.addEventListener("DOMContentLoaded", () => {
         [inputPrefix, inputSeqNum, inputGroup, inputBranch].forEach(el => {
             if (!el) return;
             let isInvalid = false;
-            
+
             // 文字バリデーション (#20)
             if (invalidChars.test(el.value)) {
                 isInvalid = true;
             }
-            
+
             // 連番の数字バリデーション (#20)
             if (el === inputSeqNum) {
                 // 数字のみ(連番として妥当)かチェック。空文字は許容。
@@ -757,7 +757,7 @@ document.addEventListener("DOMContentLoaded", () => {
             if (!dPath) { btnCurrentFolder.disabled = false; return; }
             const sep = dPath.indexOf("/") > -1 ? "/" : "\\";
             const docFolderPath = dPath.substring(0, dPath.lastIndexOf(sep));
-            
+
             // パスの末尾のスラッシュ等を除去して比較 (OS不問)
             const normalize = p => p.replace(/[\\\/]$/, "");
             const normalizedDocPath = normalize(docFolderPath);
@@ -765,7 +765,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             // 一致していればボタンを無効化
             btnCurrentFolder.disabled = (normalizedDocPath === normalizedCurrentPath);
-        } catch(e) {
+        } catch (e) {
             btnCurrentFolder.disabled = false;
         }
     };
@@ -784,7 +784,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         // [ADD] ドキュメント名を控えめに表示 (#19)
         const docNameEl = document.getElementById("current-doc-name");
-        
+
         // #8 初期桁数・区切り文字の決定ロジック
         let initialDigits = localStorage.getItem(SETTINGS_KEY_DIGITS) || "4";
         const savedSep = localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_";
@@ -806,10 +806,10 @@ document.addEventListener("DOMContentLoaded", () => {
                         docFolderPath = dPath.substring(0, dPath.lastIndexOf(sep));
                     }
                     docNameEl.textContent = app.activeDocument.name + (docFolderPath ? " (" + docFolderPath + ")" : "");
-                    
+
                     // #8 アクティブドキュメントの連番から桁数を優先判定
                     const comps = extractComponents(app.activeDocument.name);
-                    
+
                     // ドキュメントの情報が取れた場合は、たとえ空("")でもそれを正とする
                     initialPrefix = comps.prefix;
                     initialGroup = comps.group; // #26
@@ -835,7 +835,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     const folder = await fs.getEntryForPersistentToken(token);
                     if (folder && folder.isFolder) currentFolderEntry = folder;
                 }
-            } catch (e) {}
+            } catch (e) { }
 
             // トークンが無い・失敗した場合は、アクティブドキュメントのパスからの復旧を試みる
             if (!currentFolderEntry && app.activeDocument && app.activeDocument.path) {
@@ -846,7 +846,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     const folderPath = docPath.substring(0, docPath.lastIndexOf(sep));
                     const folder = await fs.getEntryWithUrl(folderPath);
                     if (folder && folder.isFolder) currentFolderEntry = folder;
-                } catch (e) {}
+                } catch (e) { }
             }
         }
 
@@ -861,7 +861,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     // フォルダ不一致のため履歴優先に倒す
                     prefixInitialized = false;
                 }
-            } catch(e) {}
+            } catch (e) { }
         }
 
         // アクティブドキュメントが見つからなかった、またはフォルダ不一致の場合に履歴から復元する
@@ -872,18 +872,12 @@ document.addEventListener("DOMContentLoaded", () => {
                     const historyArr = JSON.parse(historyStr);
                     if (historyArr && historyArr.length > 0) {
                         initialPrefix = historyArr[0];
-                        
-                        // #32 履歴優先時は可能であればグループ名の前回値も復元を試みる
-                        const groupHistoryStr = localStorage.getItem(HISTORY_KEY_GROUP);
-                        if (groupHistoryStr) {
-                            const groups = JSON.parse(groupHistoryStr);
-                            if (groups && groups.length > 0) initialGroup = groups[0];
-                        }
+
                         // #32 桁数も履歴から復元
                         initialDigits = localStorage.getItem(SETTINGS_KEY_DIGITS) || initialDigits;
                     }
                 }
-            } catch(e) {}
+            } catch (e) { }
         }
 
         // 接頭辞をセット (空文字であってもそれを状態として扱う)
@@ -1155,7 +1149,7 @@ document.addEventListener("DOMContentLoaded", () => {
             try {
                 const token = await fs.createPersistentToken(folder);
                 localStorage.setItem("seqSave_lastFolderToken", token);
-            } catch (e) {}
+            } catch (e) { }
 
             // #9 読み込み中表示
             const fileListEl = document.getElementById("file-list");
@@ -1243,11 +1237,11 @@ document.addEventListener("DOMContentLoaded", () => {
                     if (inputPrefix) setFieldValue(inputPrefix, item.components.prefix);
                     const seqRaw = parseInt(item.components.seqNum, 10);
                     if (inputSeqNum) setFieldValue(inputSeqNum, isNaN(seqRaw) ? item.components.seqNum : seqRaw);
-                    
+
                     // #12 枝番・グループ・区切り文字もフィル
                     if (inputGroup) setFieldValue(inputGroup, item.components.group);
                     if (inputBranch) setFieldValue(inputBranch, item.components.branch);
-                    
+
                     if (dropdownSeparator) {
                         // 区切り文字の成分抽出（JSX移植）
                         const rawName = item.name.replace(/\.psd$/i, "");
