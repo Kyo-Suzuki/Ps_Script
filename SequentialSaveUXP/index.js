@@ -564,23 +564,23 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const saveHistory = (prefix, group) => {
         try {
-            if (prefix) {
+            if (prefix && typeof prefix === "string" && prefix.trim() !== "") {
+                const p = prefix.trim();
                 let prefixes = JSON.parse(localStorage.getItem(HISTORY_KEY_PREFIX) || "[]");
-                // # 既存の同名項目を一旦削除して先頭に移動させる
-                prefixes = prefixes.filter(p => p !== prefix);
-                prefixes.unshift(prefix);
-                if (prefixes.length > 10) prefixes.pop(); // 最新10件
+                prefixes = prefixes.filter(item => String(item).trim() !== p);
+                prefixes.unshift(p);
+                if (prefixes.length > 10) prefixes.pop();
                 localStorage.setItem(HISTORY_KEY_PREFIX, JSON.stringify(prefixes));
             }
-            if (group) {
+            if (group && typeof group === "string" && group.trim() !== "") {
+                const g = group.trim();
                 let groups = JSON.parse(localStorage.getItem(HISTORY_KEY_GROUP) || "[]");
-                // # 同様に先頭へ
-                groups = groups.filter(g => g !== group);
-                groups.unshift(group);
-                if (groups.length > 10) groups.pop(); // 最新10件
+                groups = groups.filter(item => String(item).trim() !== g);
+                groups.unshift(g);
+                if (groups.length > 10) groups.pop();
                 localStorage.setItem(HISTORY_KEY_GROUP, JSON.stringify(groups));
             }
-            // 保存時（手動）に現在の桁数と区切り文字も恒久保存 (#8, #12)
+            // 設定値の保存
             if (dropdownDigits) localStorage.setItem(SETTINGS_KEY_DIGITS, dropdownDigits.value);
             if (dropdownSeparator) localStorage.setItem(SETTINGS_KEY_SEPARATOR, dropdownSeparator.value);
 
@@ -593,10 +593,19 @@ document.addEventListener("DOMContentLoaded", () => {
     // 履歴ドロップダウン変化時
     if (dropdownPrefixHistory) {
         dropdownPrefixHistory.addEventListener("change", () => {
-            const val = getSelectValue(dropdownPrefixHistory, "");
+            const val = dropdownPrefixHistory.value;
             if (val && inputPrefix) {
                 setFieldValue(inputPrefix, val);
                 autoFillSequence();
+                updatePreview();
+            }
+        });
+    }
+    if (dropdownGroupHistory) {
+        dropdownGroupHistory.addEventListener("change", () => {
+            const val = dropdownGroupHistory.value;
+            if (val && inputGroup) {
+                setFieldValue(inputGroup, val);
                 updatePreview();
             }
         });
