@@ -566,13 +566,17 @@ document.addEventListener("DOMContentLoaded", () => {
         try {
             if (prefix) {
                 let prefixes = JSON.parse(localStorage.getItem(HISTORY_KEY_PREFIX) || "[]");
-                if (!prefixes.includes(prefix)) prefixes.unshift(prefix);
+                // # 既存の同名項目を一旦削除して先頭に移動させる
+                prefixes = prefixes.filter(p => p !== prefix);
+                prefixes.unshift(prefix);
                 if (prefixes.length > 10) prefixes.pop(); // 最新10件
                 localStorage.setItem(HISTORY_KEY_PREFIX, JSON.stringify(prefixes));
             }
             if (group) {
                 let groups = JSON.parse(localStorage.getItem(HISTORY_KEY_GROUP) || "[]");
-                if (!groups.includes(group)) groups.unshift(group);
+                // # 同様に先頭へ
+                groups = groups.filter(g => g !== group);
+                groups.unshift(group);
                 if (groups.length > 10) groups.pop(); // 最新10件
                 localStorage.setItem(HISTORY_KEY_GROUP, JSON.stringify(groups));
             }
