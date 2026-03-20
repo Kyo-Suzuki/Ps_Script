@@ -600,6 +600,19 @@ document.addEventListener("DOMContentLoaded", () => {
             localStorage.removeItem(SETTINGS_KEY_DIGITS);
             localStorage.removeItem("seqSave_lastFolder"); // #7フォールバック用
             localStorage.removeItem("seqSave_lastFolderToken"); // #31対応
+
+            // #31: メモリ上の状態とUIもリセット
+            currentFolderEntry = null;
+            if (folderPathInput) setFieldValue(folderPathInput, "");
+            if (inputPrefix) setFieldValue(inputPrefix, "");
+            if (inputSeqNum) setFieldValue(inputSeqNum, "");
+            if (inputGroup) setFieldValue(inputGroup, "");
+            if (inputBranch) setFieldValue(inputBranch, "");
+            const fileListEl = document.getElementById("file-list");
+            if (fileListEl) fileListEl.innerHTML = "";
+            selectedFileItemEl = null;
+            lastClickedItem = null;
+
             loadHistory();
             app.showAlert("全ての設定と履歴を消去しました。");
         });
@@ -629,11 +642,11 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             if (isInvalid) {
-                // el.invalid = true; // #30 Photoshop標準の全選択挙動を避けるため無効化
+                el.invalid = true; // #30 プレビューへの反映抑制のため復活
                 el.style.borderColor = "red";
                 el.style.backgroundColor = "rgba(255,0,0,0.1)";
             } else {
-                // el.invalid = false; // 同上
+                el.invalid = false;
                 el.style.borderColor = "";
                 el.style.backgroundColor = "";
             }
@@ -656,30 +669,42 @@ document.addEventListener("DOMContentLoaded", () => {
     if (inputBranch) {
         inputBranch.addEventListener("input", () => {
             if (inputBranch.value === "") {
-                // #33 ダブルクリック中の「枝番空」発生時は履歴等への連動をスキップ
-                if (isDblClickMode) {
+                // #33 ダブルクリック中の「枝番空」発生、または自動チェックOFF時は何もしない
+                if (isDblClickMode || (checkAuto && !checkAuto.checked)) {
                     validateFields();
                     updatePreview();
                     return;
                 }
 
-                // # 枝番がないときはドキュメント接頭辞に準じて戻す (#1)
-                const comps = app.activeDocument ? extractComponents(app.activeDocument.name) : { prefix: "" };
-                if (inputPrefix) setFieldValue(inputPrefix, comps.prefix);
-                if (inputGroup) setFieldValue(inputGroup, "");
-                
-                // 設定値に戻す
-                if (dropdownDigits) {
-                    dropdownDigits.value = localStorage.getItem(SETTINGS_KEY_DIGITS) || "4";
+                // 自動チェックON時：枝番を消したときの復旧処理
+                if (lastClickedItem) {
+                    // リストでファイルを選択中の場合：選択ファイルの接頭辞 + 次の最大連番をセット
+                    if (inputPrefix) setFieldValue(inputPrefix, lastClickedItem.components.prefix);
+                    if (inputGroup) setFieldValue(inputGroup, lastClickedItem.components.group);
+                } else if (app.activeDocument) {
+                    // 未選択の場合：現在のドキュメント基準に戻す
+                    const comps = extractComponents(app.activeDocument.name);
+                    if (inputPrefix) setFieldValue(inputPrefix, comps.prefix);
+                    if (inputGroup) setFieldValue(inputGroup, "");
                 }
-                if (dropdownSeparator) {
-                    dropdownSeparator.value = localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_";
-                }
-                
-                if (checkAuto) checkAuto.checked = true; // 自動判定を戻す
+
                 autoFillSequence();
             } else {
-                autoFillFromActiveDoc(); // #1 枝番入力で現在のドキュメント基準にフィル
+                // #33 枝番入力時：自動チェックONの場合のみ、現在ドキュメントの情報で上書きする。OFFなら変更なし。
+                if (checkAuto && checkAuto.checked) {
+                    if (app.activeDocument) {
+                        const comps = extractComponents(app.activeDocument.name);
+                        if (inputPrefix) setFieldValue(inputPrefix, comps.prefix);
+                        // 連番は生数字をセット（自動判定解除用ロジックなしの直接セット）
+                        if (inputSeqNum) {
+                            const seqRaw = parseInt(comps.seqNum, 10);
+                            setFieldValue(inputSeqNum, isNaN(seqRaw) ? comps.seqNum : seqRaw);
+                        }
+                        if (dropdownDigits && comps.seqNum !== "") {
+                            dropdownDigits.value = String(comps.seqNum.length);
+                        }
+                    }
+                }
             }
             validateFields();
             updatePreview();
@@ -732,8 +757,15 @@ document.addEventListener("DOMContentLoaded", () => {
         if (docNameEl) {
             try {
                 if (app.activeDocument) {
-                    // #28 ドキュメント名の後にパスを併記
-                    docNameEl.textContent = app.activeDocument.name + (app.activeDocument.path ? " (" + app.activeDocument.path + ")" : "");
+                    // #28 ドキュメント名の後にフォルダパスのみを併記（ファイル名を除去）
+                    let docFolderPath = "";
+                    if (app.activeDocument.path) {
+                        const dPath = app.activeDocument.path;
+                        const isWin = dPath.indexOf("\\") > -1;
+                        const sep = isWin ? "\\" : "/";
+                        docFolderPath = dPath.substring(0, dPath.lastIndexOf(sep));
+                    }
+                    docNameEl.textContent = app.activeDocument.name + (docFolderPath ? " (" + docFolderPath + ")" : "");
                     
                     // #8 アクティブドキュメントの連番から桁数を優先判定
                     const comps = extractComponents(app.activeDocument.name);
@@ -807,6 +839,8 @@ document.addEventListener("DOMContentLoaded", () => {
                             const groups = JSON.parse(groupHistoryStr);
                             if (groups && groups.length > 0) initialGroup = groups[0];
                         }
+                        // #32 桁数も履歴から復元
+                        initialDigits = localStorage.getItem(SETTINGS_KEY_DIGITS) || initialDigits;
                     }
                 }
             } catch(e) {}
