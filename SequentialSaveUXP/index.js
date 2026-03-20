@@ -24,6 +24,15 @@ const fs = uxp.storage.localFileSystem;
 const { extractComponents, performThreeStageSort, getNextSequentialInfo } = require("./logic.js");
 
 // =====================================================================
+// [定数] 履歴および設定用のキー
+// =====================================================================
+const HISTORY_KEY_PREFIX = "seqSave_prefixHistory";
+const HISTORY_KEY_GROUP = "seqSave_groupHistory";
+const SETTINGS_KEY_SEPARATOR = "seqSave_settings_separator";
+const SETTINGS_KEY_DIGITS = "seqSave_settings_digits";
+const LAST_FOLDER_TOKEN_KEY = "seqSave_lastFolderToken";
+
+// =====================================================================
 // [確定レシピ] UXP エントリーポイントのセットアップ
 // グローバル関数として登録し、アクション記録エンジンから見えるようにします。
 // =====================================================================
@@ -201,19 +210,25 @@ async function doSaveAfterDialog() {
 
         // 履歴に記憶 (localStorage)
         try {
-            if (prefix) {
-                let prefixes = JSON.parse(localStorage.getItem("seqSave_prefixHistory") || "[]");
-                if (!prefixes.includes(prefix)) prefixes.unshift(prefix);
+            if (prefix && typeof prefix === "string" && prefix.trim() !== "") {
+                const p = prefix.trim();
+                let prefixes = JSON.parse(localStorage.getItem(HISTORY_KEY_PREFIX) || "[]");
+                prefixes = prefixes.filter(item => String(item).trim() !== p);
+                prefixes.unshift(p);
                 if (prefixes.length > 10) prefixes.pop();
-                localStorage.setItem("seqSave_prefixHistory", JSON.stringify(prefixes));
+                localStorage.setItem(HISTORY_KEY_PREFIX, JSON.stringify(prefixes));
             }
-            if (group) {
-                let groups = JSON.parse(localStorage.getItem("seqSave_groupHistory") || "[]");
-                if (!groups.includes(group)) groups.unshift(group);
+            if (group && typeof group === "string" && group.trim() !== "") {
+                const g = group.trim();
+                let groups = JSON.parse(localStorage.getItem(HISTORY_KEY_GROUP) || "[]");
+                groups = groups.filter(item => String(item).trim() !== g);
+                groups.unshift(g);
                 if (groups.length > 10) groups.pop();
-                localStorage.setItem("seqSave_groupHistory", JSON.stringify(groups));
+                localStorage.setItem(HISTORY_KEY_GROUP, JSON.stringify(groups));
             }
-        } catch (e) { console.warn("[SAVE] History save error", e); }
+        } catch (e) {
+            console.warn("[SAVE] History save error", e);
+        }
 
     } catch (e) {
         console.error("[SAVE] Error:", e);
@@ -526,10 +541,6 @@ document.addEventListener("DOMContentLoaded", () => {
     };
 
     // ====== 履歴機能（localStorageを使用） ======
-    const HISTORY_KEY_PREFIX = "seqSave_prefixHistory";
-    const HISTORY_KEY_GROUP = "seqSave_groupHistory";
-    const SETTINGS_KEY_SEPARATOR = "seqSave_settings_separator";
-    const SETTINGS_KEY_DIGITS = "seqSave_settings_digits";
     const dropdownPrefixHistory = document.getElementById("dropdown-prefix-history");
     const dropdownGroupHistory = document.getElementById("dropdown-group-history");
 
