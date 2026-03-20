@@ -1,6 +1,17 @@
 const { entrypoints } = require("uxp");
 const { app } = require("photoshop");
 const psCore = require("photoshop").core;
+
+// =====================================================================
+// [追加：共通関数] Photoshop バージョン比較 (#29)
+// =====================================================================
+const isPhotoshopAtLeast = (major, minor) => {
+    const version = app.version.split(" ")[0]; // ビルド情報を除外
+    const vArr = version.split(".").map(s => parseInt(s, 10));
+    if (vArr[0] > major) return true;
+    if (vArr[0] === major && vArr[1] >= minor) return true;
+    return false;
+};
 const { batchPlay, recordAction } = require("photoshop").action;
 const uxp = require("uxp");
 const fs = uxp.storage.localFileSystem;
@@ -621,8 +632,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // ====== イベントリスナー ======
     function validateFields() {
         // Photoshop 26.8以上であれば '#' を正式な文字として扱う (#29)
-        const psVersion = parseFloat(app.version);
-        const invalidChars = psVersion >= 26.8 ? /[\/\\:*?"<>|]/ : /[#\/\\:*?"<>|]/;
+        const invalidChars = isPhotoshopAtLeast(26, 8) ? /[\/\\:*?"<>|]/ : /[#\/\\:*?"<>|]/;
 
         [inputPrefix, inputSeqNum, inputGroup, inputBranch].forEach(el => {
             if (!el) return;
@@ -729,6 +739,30 @@ document.addEventListener("DOMContentLoaded", () => {
     if (checkAuto) {
         checkAuto.addEventListener("change", () => { autoFillSequence(); updatePreview(); });
     }
+
+    // ====== [追加：新規 #36] 「現在のフォルダへ」ボタンの状態更新 ======
+    const updateSyncButtonStatus = () => {
+        if (!btnCurrentFolder || !app.activeDocument || !currentFolderEntry) {
+            if (btnCurrentFolder) btnCurrentFolder.disabled = false;
+            return;
+        }
+        try {
+            const dPath = app.activeDocument.path;
+            if (!dPath) { btnCurrentFolder.disabled = false; return; }
+            const sep = dPath.indexOf("/") > -1 ? "/" : "\\";
+            const docFolderPath = dPath.substring(0, dPath.lastIndexOf(sep));
+            
+            // パスの末尾のスラッシュ等を除去して比較 (OS不問)
+            const normalize = p => p.replace(/[\\\/]$/, "");
+            const normalizedDocPath = normalize(docFolderPath);
+            const normalizedCurrentPath = normalize(currentFolderEntry.nativePath);
+
+            // 一致していればボタンを無効化
+            btnCurrentFolder.disabled = (normalizedDocPath === normalizedCurrentPath);
+        } catch(e) {
+            btnCurrentFolder.disabled = false;
+        }
+    };
 
     // 再表示時などに外部から初期化するための関数をグローバルに登録
     window.triggerInitialSetup = async () => {
@@ -862,6 +896,7 @@ document.addEventListener("DOMContentLoaded", () => {
         loadHistory();
         autoFillSequence();
         updatePreview();
+        updateSyncButtonStatus(); // #36 ボタン状態更新
 
         // [ADD] ダイアログを開いた際に確実にフォーカスを当てる
         setTimeout(() => {
@@ -913,6 +948,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 currentFolderEntry = folder;
                 if (folderPathInput) setFieldValue(folderPathInput, folder.nativePath);
                 await updateFileList(folder);
+                updateSyncButtonStatus(); // #36
             } catch (err) {
                 app.showAlert("フォルダ選択エラー: " + err);
             }
@@ -943,6 +979,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     currentFolderEntry = parentFolder;
                     if (folderPathInput) setFieldValue(folderPathInput, parentPath);
                     await updateFileList(parentFolder);
+                    updateSyncButtonStatus(); // #36
                 }
             } catch (err) {
                 app.showAlert("一つ上のフォルダへのアクセス権限がないか、移動に失敗しました。\n" + err.message);
@@ -976,6 +1013,7 @@ document.addEventListener("DOMContentLoaded", () => {
                         currentFolderEntry = folder;
                         if (folderPathInput) setFieldValue(folderPathInput, folderPath);
                         await updateFileList(folder);
+                        updateSyncButtonStatus(); // #36
                     }
                 } catch (e) {
                     app.showAlert("現在のフォルダへのアクセス権限がないか、取得に失敗しました。\n" + e.message);
