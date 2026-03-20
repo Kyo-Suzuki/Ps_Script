@@ -308,7 +308,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const fileListContainerEl = document.getElementById("file-list-container");
     if (fileListContainerEl) {
         fileListContainerEl.addEventListener("keydown", (e) => {
-            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
                 e.preventDefault();
                 e.stopPropagation();
 
@@ -326,6 +326,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 } else if (e.key === "ArrowUp") {
                     // 上限：先頭なら止める。未選択なら先頭へ。
                     currentIndex = (currentIndex > 0) ? currentIndex - 1 : 0;
+                } else if (e.key === "Home") {
+                    currentIndex = 0;
+                } else if (e.key === "End") {
+                    currentIndex = items.length - 1;
                 }
 
                 // 疑似クリック
@@ -595,6 +599,7 @@ document.addEventListener("DOMContentLoaded", () => {
             localStorage.removeItem(SETTINGS_KEY_SEPARATOR);
             localStorage.removeItem(SETTINGS_KEY_DIGITS);
             localStorage.removeItem("seqSave_lastFolder"); // #7フォールバック用
+            localStorage.removeItem("seqSave_lastFolderToken"); // #31対応
             loadHistory();
             app.showAlert("全ての設定と履歴を消去しました。");
         });
@@ -602,7 +607,10 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // ====== イベントリスナー ======
     function validateFields() {
-        const invalidChars = /[#\/\\:*?"<>|]/;
+        // Photoshop 26.8以上であれば '#' を正式な文字として扱う (#29)
+        const psVersion = parseFloat(app.version);
+        const invalidChars = psVersion >= 26.8 ? /[\/\\:*?"<>|]/ : /[#\/\\:*?"<>|]/;
+
         [inputPrefix, inputSeqNum, inputGroup, inputBranch].forEach(el => {
             if (!el) return;
             let isInvalid = false;
@@ -621,11 +629,11 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             if (isInvalid) {
-                el.invalid = true;
+                // el.invalid = true; // #30 Photoshop標準の全選択挙動を避けるため無効化
                 el.style.borderColor = "red";
                 el.style.backgroundColor = "rgba(255,0,0,0.1)";
             } else {
-                el.invalid = false;
+                // el.invalid = false; // 同上
                 el.style.borderColor = "";
                 el.style.backgroundColor = "";
             }
@@ -648,6 +656,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (inputBranch) {
         inputBranch.addEventListener("input", () => {
             if (inputBranch.value === "") {
+                // #33 ダブルクリック中の「枝番空」発生時は履歴等への連動をスキップ
+                if (isDblClickMode) {
+                    validateFields();
+                    updatePreview();
+                    return;
+                }
+
                 // # 枝番がないときはドキュメント接頭辞に準じて戻す (#1)
                 const comps = app.activeDocument ? extractComponents(app.activeDocument.name) : { prefix: "" };
                 if (inputPrefix) setFieldValue(inputPrefix, comps.prefix);
@@ -717,7 +732,9 @@ document.addEventListener("DOMContentLoaded", () => {
         if (docNameEl) {
             try {
                 if (app.activeDocument) {
-                    docNameEl.textContent = app.activeDocument.name;
+                    // #28 ドキュメント名の後にパスを併記
+                    docNameEl.textContent = app.activeDocument.name + (app.activeDocument.path ? " (" + app.activeDocument.path + ")" : "");
+                    
                     // #8 アクティブドキュメントの連番から桁数を優先判定
                     const comps = extractComponents(app.activeDocument.name);
                     
@@ -761,7 +778,21 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-        // アクティブドキュメントが見つからなかった（＝開いていない）場合のみ、履歴から復元する
+        // #32 保存先フォルダとドキュメントフォルダが異なる場合は、情報の初期セットは履歴値を優先する
+        if (prefixInitialized && app.activeDocument && app.activeDocument.path && currentFolderEntry) {
+            try {
+                const docPath = app.activeDocument.path;
+                const isWin = docPath.indexOf("\\") > -1;
+                const sep = isWin ? "\\" : "/";
+                const docFolderPath = docPath.substring(0, docPath.lastIndexOf(sep));
+                if (docFolderPath !== currentFolderEntry.nativePath) {
+                    // フォルダ不一致のため履歴優先に倒す
+                    prefixInitialized = false;
+                }
+            } catch(e) {}
+        }
+
+        // アクティブドキュメントが見つからなかった、またはフォルダ不一致の場合に履歴から復元する
         if (!prefixInitialized) {
             try {
                 const historyStr = localStorage.getItem(HISTORY_KEY_PREFIX);
@@ -769,6 +800,13 @@ document.addEventListener("DOMContentLoaded", () => {
                     const historyArr = JSON.parse(historyStr);
                     if (historyArr && historyArr.length > 0) {
                         initialPrefix = historyArr[0];
+                        
+                        // #32 履歴優先時は可能であればグループ名の前回値も復元を試みる
+                        const groupHistoryStr = localStorage.getItem(HISTORY_KEY_GROUP);
+                        if (groupHistoryStr) {
+                            const groups = JSON.parse(groupHistoryStr);
+                            if (groups && groups.length > 0) initialGroup = groups[0];
+                        }
                     }
                 }
             } catch(e) {}
@@ -1089,7 +1127,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     // 接頭辞とグループをセット
                     if (inputPrefix) setFieldValue(inputPrefix, item.components.prefix);
-                    if (inputGroup) setFieldValue(inputGroup, ""); // シングルクリック時はグループクリア
+                    if (inputGroup) setFieldValue(inputGroup, item.components.group); // #27 シングルクリックでグループ名もフィル
                     if (inputBranch) setFieldValue(inputBranch, ""); // シングルクリック時は枝番クリア
 
                     // #12 区切り文字を保存されている設定値に戻す
