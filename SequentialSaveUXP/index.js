@@ -124,7 +124,8 @@ entrypoints.setup({
 let pendingSave = null; // { folderEntry, fileName, prefix, group }
 
 async function doSaveAfterDialog() {
-    let { folderEntry, fileName, prefix, group, additionalFolderEntry } = pendingSave;
+    // # 冒頭で必要な値をすべてコピー（後で null にされるため）
+    let { folderEntry, fileName, prefix, group, additionalFolderEntry, digits, separator } = pendingSave;
     pendingSave = null;
 
     // # 追加保存先の同一チェック
@@ -228,7 +229,6 @@ async function doSaveAfterDialog() {
             }
 
             // #32 桁数と区切り文字も保存実行時に記録
-            const { digits, separator } = pendingSave;
             if (digits) localStorage.setItem(SETTINGS_KEY_DIGITS, digits);
             if (separator) localStorage.setItem(SETTINGS_KEY_SEPARATOR, separator);
         } catch (e) {
