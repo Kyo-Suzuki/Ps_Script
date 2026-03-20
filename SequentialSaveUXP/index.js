@@ -6,10 +6,16 @@ const psCore = require("photoshop").core;
 // [追加：共通関数] Photoshop バージョン比較 (#29)
 // =====================================================================
 const isPhotoshopAtLeast = (major, minor) => {
-    const version = app.version.split(" ")[0]; // ビルド情報を除外
-    const vArr = version.split(".").map(s => parseInt(s, 10));
-    if (vArr[0] > major) return true;
-    if (vArr[0] === major && vArr[1] >= minor) return true;
+    try {
+        const photoshop = require("photoshop");
+        if (!photoshop || !photoshop.app || typeof photoshop.app.version !== "string") return false;
+        const version = photoshop.app.version.split(" ")[0]; // ビルド情報を除外
+        const vArr = version.split(".").map(s => parseInt(s, 10));
+        if (vArr[0] > major) return true;
+        if (vArr[0] === major && vArr[1] >= minor) return true;
+    } catch (e) {
+        console.error("Version Check Error:", e);
+    }
     return false;
 };
 const { batchPlay, recordAction } = require("photoshop").action;
