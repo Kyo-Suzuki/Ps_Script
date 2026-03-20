@@ -731,13 +731,16 @@ document.addEventListener("DOMContentLoaded", () => {
             updatePreview();
         });
     }
-    // ネイティブ select は change イベントが確実に発火する
+    // [FIX] 区切り文字の変更を確実に保存 (#12)
     if (dropdownSeparator) {
-        dropdownSeparator.addEventListener("change", () => {
-            // 手動変更時は保存 (#12)
-            localStorage.setItem(SETTINGS_KEY_SEPARATOR, dropdownSeparator.value);
+        const saveSep = () => {
+            const val = dropdownSeparator.value;
+            localStorage.setItem(SETTINGS_KEY_SEPARATOR, val);
+            console.log(`[DEBUG] Separator updated/saved: ${val}`);
             updatePreview();
-        });
+        };
+        dropdownSeparator.addEventListener("change", saveSep);
+        dropdownSeparator.addEventListener("input", saveSep);
     }
     if (dropdownDigits) {
         dropdownDigits.addEventListener("change", () => {
