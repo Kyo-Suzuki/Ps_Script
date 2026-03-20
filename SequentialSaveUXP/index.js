@@ -282,12 +282,21 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnDelete = document.getElementById("btn-delete");
     const btnClearHistory = document.getElementById("btn-clear-history");
     const btnOverwrite = document.getElementById("btn-overwrite");
+    const mainForm = document.getElementById("main-form"); // #32
 
     // 確認ダイアログ用
     const confirmDialog = document.getElementById("confirm-dialog");
     const confirmMsg = document.getElementById("confirm-msg");
     const btnConfirmYes = document.getElementById("btn-confirm-yes");
     const btnConfirmNo = document.getElementById("btn-confirm-no");
+
+    // ====== [追加 #32] フォーム送信（Enterによる自動終了）を常にブロック ======
+    if (mainForm) {
+        mainForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            return false;
+        });
+    }
 
     // リネームダイアログ用
     const renameDialog = document.getElementById("rename-dialog");
@@ -674,24 +683,23 @@ document.addEventListener("DOMContentLoaded", () => {
         return allValid;
     }
 
-    // ====== [修正 #32] Enterキーによる保存動作のマニュアル制御（フォーム送信の完全ブロック） ======
+    // ====== [修正 #32] Enterキー挙動の適正化（2回押しと意図せぬ送信の解消） ======
     document.addEventListener("keydown", (e) => {
         if (e.key === "Enter") {
             const activeEl = document.activeElement;
             if (!activeEl) return;
 
-            // まず標準のフォーム送信挙動（画面が閉じる原因）を完全にブロック
-            e.preventDefault();
-
-            // 1. ボタンそのものにフォーカスがある場合は、そのボタンのみをクリック実行
+            // ボタンにフォーカスがある場合は、ブラウザ標準の1回クリック動作に任せる
+            // (e.preventDefault() もしないことで、標準のクリックを活かす)
             if (activeEl.tagName === "SP-BUTTON" || activeEl.tagName === "BUTTON") {
-                if (typeof activeEl.click === "function") activeEl.click();
                 return;
             }
 
-            // 2. それ以外の項目（入力欄、チェックボックス、リスト等）は OK 保存とみなす
-            const dialog = document.getElementById("main-dialog");
-            if (dialog && dialog.open) {
+            // それ以外の項目（入力欄等）にフォーカスがある時は、OK ボタンを 1回だけ叩く
+            const mainDialog = document.getElementById("main-dialog");
+            if (mainDialog && mainDialog.open) {
+                // 入力欄での Enter による意図せぬ送信（画面終了）を防止
+                e.preventDefault();
                 if (btnOk) btnOk.click();
             }
         }
