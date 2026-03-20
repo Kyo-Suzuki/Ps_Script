@@ -1,7 +1,7 @@
 {
     "id": "com.sk.sequentialsaveuxp",
     "name": "Sequential Save UXP",
-    "version": "0.10.6",
+    "version": "0.10.7",
     "main": "index.html",
     "host": [
         {

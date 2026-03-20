@@ -644,6 +644,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function validateFields() {
         // Photoshop 26.8以上であれば '#' を正式な文字として扱う (#29)
         const invalidChars = isPhotoshopAtLeast(26, 8) ? /[\/\\:*?"<>|]/ : /[#\/\\:*?"<>|]/;
+        let allValid = true;
 
         [inputPrefix, inputSeqNum, inputGroup, inputBranch].forEach(el => {
             if (!el) return;
@@ -666,12 +667,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 el.invalid = true; // #30 プレビューへの反映抑制のため復活
                 el.style.borderColor = "red";
                 el.style.backgroundColor = "rgba(255,0,0,0.1)";
+                allValid = false;
             } else {
                 el.invalid = false;
                 el.style.borderColor = "";
                 el.style.backgroundColor = "";
             }
         });
+        return allValid;
     }
 
     if (inputPrefix) {
@@ -1393,6 +1396,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (btnOk) {
         btnOk.addEventListener("click", async (e) => {
             e.preventDefault();
+
+            // バリデーションチェック
+            if (!validateFields()) {
+                app.showAlert("入力内容にエラーがあります。赤い枠の項目を確認してください。");
+                return;
+            }
+
             const finalName = previewFilename ? previewFilename.textContent.trim() : "";
             if (!finalName || finalName === "..." || finalName === ".psd") {
                 app.showAlert("ファイル名が不正です。");
@@ -1426,6 +1436,12 @@ document.addEventListener("DOMContentLoaded", () => {
     if (btnOverwrite) {
         btnOverwrite.addEventListener("click", async (e) => {
             e.preventDefault();
+
+            // バリデーションチェック
+            if (!validateFields()) {
+                app.showAlert("入力内容にエラーがあります。赤い枠の項目を確認してください。");
+                return;
+            }
 
             if (!app.documents.length) {
                 app.showAlert("開かれているドキュメントがありません。");
