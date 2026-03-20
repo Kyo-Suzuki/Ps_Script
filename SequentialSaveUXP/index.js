@@ -226,6 +226,11 @@ async function doSaveAfterDialog() {
                 if (groups.length > 10) groups.pop();
                 localStorage.setItem(HISTORY_KEY_GROUP, JSON.stringify(groups));
             }
+
+            // #32 桁数と区切り文字も保存実行時に記録
+            const { digits, separator } = pendingSave;
+            if (digits) localStorage.setItem(SETTINGS_KEY_DIGITS, digits);
+            if (separator) localStorage.setItem(SETTINGS_KEY_SEPARATOR, separator);
         } catch (e) {
             console.warn("[SAVE] History save error", e);
         }
@@ -857,7 +862,10 @@ document.addEventListener("DOMContentLoaded", () => {
                 const isWin = docPath.indexOf("\\") > -1;
                 const sep = isWin ? "\\" : "/";
                 const docFolderPath = docPath.substring(0, docPath.lastIndexOf(sep));
-                if (docFolderPath !== currentFolderEntry.nativePath) {
+
+                // パス末尾のスラッシュ差異を無視して比較 (Mac環境等のデバッグ対応)
+                const norm = p => p.replace(/[\\\/]$/, "");
+                if (norm(docFolderPath) !== norm(currentFolderEntry.nativePath)) {
                     // フォルダ不一致のため履歴優先に倒す
                     prefixInitialized = false;
                 }
@@ -872,11 +880,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     const historyArr = JSON.parse(historyStr);
                     if (historyArr && historyArr.length > 0) {
                         initialPrefix = historyArr[0];
-
-                        // #32 桁数も履歴から復元
-                        initialDigits = localStorage.getItem(SETTINGS_KEY_DIGITS) || initialDigits;
                     }
                 }
+                // #32 桁数は接頭辞の有無に関わらず、不一致時に独立して復元を試みる
+                initialDigits = localStorage.getItem(SETTINGS_KEY_DIGITS) || initialDigits;
             } catch (e) { }
         }
 
@@ -1314,6 +1321,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 fileName: finalName,
                 prefix: inputPrefix ? inputPrefix.value : "",
                 group: inputGroup ? inputGroup.value : "",
+                digits: dropdownDigits ? dropdownDigits.value : "4",
+                separator: dropdownSeparator ? dropdownSeparator.value : "_",
                 additionalFolderEntry: (checkAdditional && checkAdditional.checked) ? window.currentAdditionalFolderEntry : null
             };
             console.log("[OK] pendingSave set, closing dialog with 'save'");
@@ -1356,6 +1365,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 fileName: finalName,
                 prefix: inputPrefix ? inputPrefix.value : "",
                 group: inputGroup ? inputGroup.value : "",
+                digits: dropdownDigits ? dropdownDigits.value : "4",
+                separator: dropdownSeparator ? dropdownSeparator.value : "_",
                 additionalFolderEntry: (checkAdditional && checkAdditional.checked) ? window.currentAdditionalFolderEntry : null
             };
             console.log("[OVERWRITE] pendingSave set, closing dialog with 'save'");
