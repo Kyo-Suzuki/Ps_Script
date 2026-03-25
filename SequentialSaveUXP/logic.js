@@ -24,6 +24,8 @@ function extractComponents(fileName) {
         // デコードに失敗（%記号の不正な並び等）した場合は生の名前をそのまま使用してクラッシュを防ぐ
     }
     nameWithoutExt = nameWithoutExt.replace(/\.psd$/i, '');
+    nameWithoutExt = nameWithoutExt.replace(/-復元$/, '');  // #49
+    nameWithoutExt = nameWithoutExt.replace(/-recovered$/i, '');  // #49
     let prefix = "";
     let seqNum = "";
     let group = "";

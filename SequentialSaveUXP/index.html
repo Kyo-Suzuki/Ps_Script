@@ -11,6 +11,17 @@
             background-color: #323232;
         }
 
+        #sp-dialog-layer {
+            z-index: 1000;
+        }
+
+        /* #41: ドキュメント名ホバー時のスタイル */
+        #current-doc-name:hover {
+            color: #4DA1FF !important;
+            text-decoration: underline;
+            text-decoration-color: #4DA1FF;
+        }
+
         .dialog-container {
             display: flex;
             flex-direction: column;
@@ -121,7 +132,8 @@
 <body>
     <dialog id="main-dialog">
         <form id="main-form" method="dialog" class="dialog-container" style="padding-top: 15px;">
-            <div id="current-doc-name" style="font-size: 11px; color: #aaa; text-align: left; min-height: 14px; margin-bottom: 2px; padding-left: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
+            <!-- #41: クリック可能であることを示すスタイルを追加 -->
+            <div id="current-doc-name" style="font-size: 11px; color: #aaa; text-align: left; min-height: 14px; margin-bottom: 2px; padding-left: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; text-decoration: underline; text-decoration-color: transparent; transition: text-decoration-color 0.2s;"></div>
 
             <!-- 保存先フォルダ -->
             <fieldset class="panel">

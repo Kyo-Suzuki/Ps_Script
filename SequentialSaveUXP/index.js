@@ -31,6 +31,7 @@ const HISTORY_KEY_GROUP = "seqSave_groupHistory";
 const SETTINGS_KEY_SEPARATOR = "seqSave_settings_separator";
 const SETTINGS_KEY_DIGITS = "seqSave_settings_digits";
 const LAST_FOLDER_TOKEN_KEY = "seqSave_lastFolderToken";
+const ADDITIONAL_FOLDER_TOKEN_KEY = "seqSave_additionalFolderToken"; // #44
 
 // =====================================================================
 // [確定レシピ] UXP エントリーポイントのセットアップ
@@ -122,6 +123,7 @@ entrypoints.setup({
 // dialog.showModal() 中は Photoshop の保存コマンドがブロックされるため、
 // ダイアログを閉じた後に実行する必要がある
 let pendingSave = null; // { folderEntry, fileName, prefix, group }
+let hasDigitsHistory = false; // #36 履歴有無フラグ
 
 async function doSaveAfterDialog() {
     // # 冒頭で必要な値をすべてコピー（後で null にされるため）
@@ -229,7 +231,12 @@ async function doSaveAfterDialog() {
             }
 
             // #32 桁数と区切り文字も保存実行時に記録
-            if (digits) localStorage.setItem(SETTINGS_KEY_DIGITS, digits);
+            if (digits) {
+                localStorage.setItem(SETTINGS_KEY_DIGITS, digits);
+                hasDigitsHistory = true; // #36
+                const inputSeqNumEl = document.getElementById("input-seqnum");
+                if (inputSeqNumEl) inputSeqNumEl.style.fontWeight = "";
+            }
             if (separator) localStorage.setItem(SETTINGS_KEY_SEPARATOR, separator);
         } catch (e) {
             console.warn("[SAVE] History save error", e);
@@ -283,6 +290,26 @@ document.addEventListener("DOMContentLoaded", () => {
     const btnClearHistory = document.getElementById("btn-clear-history");
     const btnOverwrite = document.getElementById("btn-overwrite");
     const mainForm = document.getElementById("main-form"); // #32
+    
+    // #41: ドキュメント名クリック時の自動フィル
+    const docNameEl = document.getElementById("current-doc-name");
+    if (docNameEl) {
+        docNameEl.addEventListener("click", () => {
+            try {
+                if (!app.activeDocument) return;
+                const comps = extractComponents(app.activeDocument.name);
+                if (inputPrefix) setFieldValue(inputPrefix, comps.prefix);
+                if (inputGroup) setFieldValue(inputGroup, comps.group);
+                if (dropdownDigits && comps.seqNum !== "") {
+                    dropdownDigits.value = String(comps.seqNum.length);
+                }
+                autoFillSequence();
+                updatePreview();
+            } catch (e) {
+                console.warn("[DOC_NAME_CLICK] Error:", e);
+            }
+        });
+    }
 
     // 確認ダイアログ用
     const confirmDialog = document.getElementById("confirm-dialog");
@@ -350,11 +377,12 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     });
 
-    // ====== #14 リスト表示中の上下キーナビゲーション ======
+    // ====== #14, #40 リスト表示中のキーナビゲーション ======
     const fileListContainerEl = document.getElementById("file-list-container");
     if (fileListContainerEl) {
         fileListContainerEl.addEventListener("keydown", (e) => {
-            if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
+            const keys = ["ArrowDown", "ArrowUp", "Home", "End", "PageUp", "PageDown"];
+            if (keys.includes(e.key)) {
                 e.preventDefault();
                 e.stopPropagation();
 
@@ -364,24 +392,27 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (!items.length) return;
 
                 let currentIndex = items.findIndex(item => item.classList.contains("selected"));
+                // ページ移動量の計算（1行約28px想定だが実際はgetBoundingClientRectで得るのが確実。ここでは簡易的にコンテナ高さをアイテム高さで割る）
+                const containerHeight = fileListContainerEl.clientHeight;
+                const itemHeight = items[0] && items[0].offsetHeight ? items[0].offsetHeight : 28;
+                const pageSize = Math.max(1, Math.floor(containerHeight / itemHeight));
 
                 if (e.key === "ArrowDown") {
-                    // 下限：最後尾なら止める。未選択なら先頭へ。
                     currentIndex = (currentIndex < items.length - 1) ? currentIndex + 1 : items.length - 1;
                     if (currentIndex < 0) currentIndex = 0;
                 } else if (e.key === "ArrowUp") {
-                    // 上限：先頭なら止める。未選択なら先頭へ。
                     currentIndex = (currentIndex > 0) ? currentIndex - 1 : 0;
                 } else if (e.key === "Home") {
                     currentIndex = 0;
                 } else if (e.key === "End") {
                     currentIndex = items.length - 1;
+                } else if (e.key === "PageDown") {
+                    currentIndex = Math.min(items.length - 1, (currentIndex < 0 ? 0 : currentIndex) + pageSize);
+                } else if (e.key === "PageUp") {
+                    currentIndex = Math.max(0, (currentIndex < 0 ? 0 : currentIndex) - pageSize);
                 }
 
-                // 疑似クリック
                 items[currentIndex].click();
-
-                // 画面外の場合はスクロールして見えるようにする
                 items[currentIndex].scrollIntoView({ block: "nearest" });
             }
         });
@@ -627,6 +658,7 @@ document.addEventListener("DOMContentLoaded", () => {
             localStorage.removeItem(SETTINGS_KEY_DIGITS);
             localStorage.removeItem("seqSave_lastFolder"); // #7フォールバック用
             localStorage.removeItem("seqSave_lastFolderToken"); // #31対応
+            localStorage.removeItem(ADDITIONAL_FOLDER_TOKEN_KEY); // #44対応
 
             // #31: メモリ上の状態とUIもリセット
             currentFolderEntry = null;
@@ -696,8 +728,9 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             // それ以外の項目（入力欄等）にフォーカスがある時は、OK ボタンを 1回だけ叩く
-            const mainDialog = document.getElementById("main-dialog");
-            if (mainDialog && mainDialog.open) {
+            // #37 汎用化: アクティブ（最前面）なダイアログが main-dialog の時だけ保存を実行
+            const activeDlg = getActiveDialog();
+            if (activeDlg && activeDlg.id === "main-dialog") {
                 // 入力欄での Enter による意図せぬ送信（画面終了）を防止
                 e.preventDefault();
                 if (btnOk) btnOk.click();
@@ -712,6 +745,20 @@ document.addEventListener("DOMContentLoaded", () => {
     if (inputSeqNum) {
         inputSeqNum.addEventListener("input", () => {
             if (checkAuto) checkAuto.checked = false; // #5 手動入力で自動チェックを外す
+
+            // #36 ダイナミック桁数対応
+            const rawVal = inputSeqNum.value;
+            if (!hasDigitsHistory) {
+                if (rawVal === "" || !/^\d+$/.test(rawVal)) {
+                    setFieldValue(inputSeqNum, "0");
+                } else {
+                    const inputLen = rawVal.length;
+                    if (inputLen >= 1 && inputLen <= 9 && dropdownDigits) {
+                        dropdownDigits.value = String(inputLen);
+                    }
+                    inputSeqNum.style.fontWeight = "bold";
+                }
+            }
             validateFields();
             updatePreview();
         });
@@ -739,18 +786,52 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 autoFillSequence();
             } else {
-                // #33 枝番入力時：自動チェックONの場合のみ、現在ドキュメントの情報で上書きする。OFFなら変更なし。
+                // #47 不一致フォルダ時の枝番入力（履歴からフィル）
                 if (checkAuto && checkAuto.checked) {
-                    if (app.activeDocument) {
-                        const comps = extractComponents(app.activeDocument.name);
-                        if (inputPrefix) setFieldValue(inputPrefix, comps.prefix);
-                        // 連番は生数字をセット（自動判定解除用ロジックなしの直接セット）
-                        if (inputSeqNum) {
-                            const seqRaw = parseInt(comps.seqNum, 10);
-                            setFieldValue(inputSeqNum, isNaN(seqRaw) ? comps.seqNum : seqRaw);
-                        }
-                        if (dropdownDigits && comps.seqNum !== "") {
-                            dropdownDigits.value = String(comps.seqNum.length);
+                    let usePrefixFromHistory = false;
+                    
+                    if (app.activeDocument && currentFolderEntry) {
+                        try {
+                            const docPath = app.activeDocument.path;
+                            if (!docPath) {
+                                usePrefixFromHistory = true; // #45 未保存ドキュメント
+                            } else {
+                                const isWin = docPath.indexOf("\\") > -1;
+                                const sep = isWin ? "\\" : "/";
+                                const docFolderPath = docPath.substring(0, docPath.lastIndexOf(sep));
+                                const norm = p => p.replace(/[\\\/]$/, "");
+                                if (norm(docFolderPath) !== norm(currentFolderEntry.nativePath)) {
+                                    usePrefixFromHistory = true;
+                                }
+                            }
+                        } catch (e) { }
+                    } else if (app.activeDocument && !app.activeDocument.path) {
+                        usePrefixFromHistory = true; // #45
+                    }
+
+                    if (usePrefixFromHistory) {
+                        try {
+                            const historyStr = localStorage.getItem(HISTORY_KEY_PREFIX);
+                            if (historyStr) {
+                                const historyArr = JSON.parse(historyStr);
+                                if (historyArr && historyArr.length > 0) {
+                                    if (inputPrefix) setFieldValue(inputPrefix, historyArr[0]);
+                                }
+                            }
+                        } catch (e) { }
+                    } else {
+                        // 一致フォルダ時（既存ロジック）
+                        if (app.activeDocument) {
+                            const comps = extractComponents(app.activeDocument.name);
+                            if (inputPrefix) setFieldValue(inputPrefix, comps.prefix);
+                            // 連番は生数字をセット
+                            if (inputSeqNum) {
+                                const seqRaw = parseInt(comps.seqNum, 10);
+                                setFieldValue(inputSeqNum, isNaN(seqRaw) ? comps.seqNum : seqRaw);
+                            }
+                            if (dropdownDigits && comps.seqNum !== "") {
+                                dropdownDigits.value = String(comps.seqNum.length);
+                            }
                         }
                     }
                 }
@@ -774,6 +855,9 @@ document.addEventListener("DOMContentLoaded", () => {
         dropdownDigits.addEventListener("change", () => {
             // 手動変更時は保存 (#8)
             localStorage.setItem(SETTINGS_KEY_DIGITS, dropdownDigits.value);
+            hasDigitsHistory = true; // #36
+            const inputSeqNumEl = document.getElementById("input-seqnum");
+            if (inputSeqNumEl) inputSeqNumEl.style.fontWeight = "";
             autoFillSequence();
             updatePreview();
         });
@@ -808,8 +892,18 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 再表示時などに外部から初期化するための関数をグローバルに登録
     window.triggerInitialSetup = async () => {
-        // Photoshop バージョンチェックのデバッグ用出力 (#29)
-        const psVersion = app.version || "(unknown)";
+        // Photoshop バージョンチェックのデバッグ用出力 (#29, #38)
+        let psVersion = "(unknown)";
+        try {
+            await psCore.executeAsModal(async () => {
+                const photoshop = require("photoshop");
+                if (photoshop && photoshop.app && typeof photoshop.app.version === "string") {
+                    psVersion = photoshop.app.version;
+                }
+            }, { commandName: "Get Version" });
+        } catch (e) {
+            console.warn("[DEBUG] Version acquisition failed:", e);
+        }
         const hashSupported = isPhotoshopAtLeast(26, 8);
         console.log(`[DEBUG] Photoshop Version: ${psVersion}, Hash(#) support: ${hashSupported}`);
 
@@ -827,7 +921,13 @@ document.addEventListener("DOMContentLoaded", () => {
         const docNameEl = document.getElementById("current-doc-name");
 
         // #8 初期桁数・区切り文字の決定ロジック
-        let initialDigits = localStorage.getItem(SETTINGS_KEY_DIGITS) || "4";
+        const storedDigits = localStorage.getItem(SETTINGS_KEY_DIGITS);
+        if (storedDigits !== null) {
+            hasDigitsHistory = true; // #36
+        } else {
+            hasDigitsHistory = false;
+        }
+        let initialDigits = storedDigits || "4";
         const savedSep = localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_";
         if (dropdownSeparator) dropdownSeparator.value = savedSep;
 
@@ -891,21 +991,46 @@ document.addEventListener("DOMContentLoaded", () => {
             }
         }
 
-        // #32 保存先フォルダとドキュメントフォルダが異なる場合は、情報の初期セットは履歴値を優先する
-        if (prefixInitialized && app.activeDocument && app.activeDocument.path && currentFolderEntry) {
-            try {
-                const docPath = app.activeDocument.path;
-                const isWin = docPath.indexOf("\\") > -1;
-                const sep = isWin ? "\\" : "/";
-                const docFolderPath = docPath.substring(0, docPath.lastIndexOf(sep));
-
-                // パス末尾のスラッシュ差異を無視して比較 (Mac環境等のデバッグ対応)
-                const norm = p => p.replace(/[\\\/]$/, "");
-                if (norm(docFolderPath) !== norm(currentFolderEntry.nativePath)) {
-                    // フォルダ不一致のため履歴優先に倒す
-                    prefixInitialized = false;
+        // #44 追加保存先フォルダの復元
+        try {
+            const addToken = localStorage.getItem(ADDITIONAL_FOLDER_TOKEN_KEY);
+            if (addToken) {
+                const addFolder = await fs.getEntryForPersistentToken(addToken);
+                if (addFolder && addFolder.isFolder) {
+                    window.currentAdditionalFolderEntry = addFolder;
+                    const additionalFolderPath = document.getElementById("additional-folder-path");
+                    if (additionalFolderPath) setFieldValue(additionalFolderPath, addFolder.nativePath);
+                    const checkAdditional = document.getElementById("check-additional");
+                    if (checkAdditional) checkAdditional.checked = true;
+                    if (additionalFolderPath) additionalFolderPath.disabled = false;
+                    const btnBrowseAdditional = document.getElementById("btn-browse-additional");
+                    if (btnBrowseAdditional) btnBrowseAdditional.disabled = false;
                 }
-            } catch (e) { }
+            }
+        } catch (e) {
+            console.warn("[ADDITIONAL] Restore failed:", e);
+        }
+
+        // #32 保存先フォルダとドキュメントフォルダが異なる場合は、情報の初期セットは履歴値を優先する
+        if (prefixInitialized && app.activeDocument) {
+            const docPath = app.activeDocument.path;
+            
+            // #45 パスがない場合（未保存ファイル）は履歴優先にする想定
+            if (!docPath) {
+                prefixInitialized = false;
+            } else if (currentFolderEntry) {
+                try {
+                    const isWin = docPath.indexOf("\\") > -1;
+                    const sep = isWin ? "\\" : "/";
+                    const docFolderPath = docPath.substring(0, docPath.lastIndexOf(sep));
+
+                    // パス末尾のスラッシュ差異を無視して比較
+                    const norm = p => p.replace(/[\\\/]$/, "");
+                    if (norm(docFolderPath) !== norm(currentFolderEntry.nativePath)) {
+                        prefixInitialized = false;
+                    }
+                } catch (e) { }
+            }
         }
 
         // アクティブドキュメントが見つからなかった、またはフォルダ不一致の場合に履歴から復元する
@@ -976,6 +1101,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 // 安全のため、ここでも currentAdditionalFolderEntry のような変数を持たせる。
                 window.currentAdditionalFolderEntry = folder;
                 if (additionalFolderPath) setFieldValue(additionalFolderPath, folder.nativePath);
+                
+                // #44 永続化トークンを保存
+                try {
+                    const addToken = await fs.createPersistentToken(folder);
+                    localStorage.setItem(ADDITIONAL_FOLDER_TOKEN_KEY, addToken);
+                } catch (e) {
+                    console.warn("[ADDITIONAL] Token persistence failed:", e);
+                }
             } catch (err) {
                 app.showAlert("フォルダ選択エラー: " + err);
             }
@@ -1120,17 +1253,21 @@ document.addEventListener("DOMContentLoaded", () => {
             );
 
             if (isNameTakenByOthers) {
-                app.showAlert(`リネーム失敗: "${newName}" は既に別のファイルとして存在します。`);
-                return;
+                // #43 同名リネームダブル警告
+                const confirm1 = await showConfirmDialog(`"${newName}" は既に存在します。\n上書きしますか？`);
+                if (!confirm1) return;
+
+                const confirm2 = await showConfirmDialog(`⚠️ 最終確認 ⚠️\n\n既存の "${newName}" は完全に上書きされます。\nこの操作は元に戻せません。\n本当に続行しますか？`);
+                if (!confirm2) return;
             }
 
             try {
                 // UXP互換性の高い moveTo を使用してリネームを実現
-                // 自分自身のケース変更なら確実に上書き動作を許可する
+                // #43 前段階でダブル確認を通過した場合は確実に上書き動作を許可する
                 const isCaseOnlyChange = oldName.toLowerCase() === newName.toLowerCase();
                 await targetInfo.file.moveTo(currentFolderEntry, {
                     newName: newName,
-                    overwrite: isCaseOnlyChange
+                    overwrite: isNameTakenByOthers ? true : isCaseOnlyChange
                 });
                 console.log(`[RENAME] Success (via moveTo): ${oldName} -> ${newName}`);
 
