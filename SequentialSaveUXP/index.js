@@ -528,6 +528,13 @@ document.addEventListener("DOMContentLoaded", () => {
         return 1;
     };
 
+    // ====== 桁数の未設定オプション削除 ======
+    const removeUnsetDigitOption = () => {
+        if (!dropdownDigits) return;
+        const unsetOpt = Array.from(dropdownDigits.options).find(o => o.value === "");
+        if (unsetOpt) unsetOpt.remove();
+    };
+
     // ====== プレビュー更新 ======
     const updatePreview = () => {
         if (previewFilename) {
@@ -699,7 +706,16 @@ document.addEventListener("DOMContentLoaded", () => {
             // #52 桁数を未設定にする
             hasDigitsHistory = false;
             const dropdownDigits = document.getElementById("dropdown-digits");
-            if (dropdownDigits) dropdownDigits.value = "";
+            if (dropdownDigits) {
+                let unsetOpt = Array.from(dropdownDigits.options).find(o => o.value === "");
+                if (!unsetOpt) {
+                    unsetOpt = document.createElement("option");
+                    unsetOpt.value = "";
+                    unsetOpt.textContent = "(未設定)";
+                    dropdownDigits.insertBefore(unsetOpt, dropdownDigits.firstChild);
+                }
+                dropdownDigits.value = "";
+            }
 
             // #31: メモリ上の状態とUIもリセット
             currentFolderEntry = null;
@@ -900,6 +916,7 @@ document.addEventListener("DOMContentLoaded", () => {
             // 手動変更時は保存 (#8)
             localStorage.setItem(SETTINGS_KEY_DIGITS, dropdownDigits.value);
             hasDigitsHistory = true; // #36
+            removeUnsetDigitOption();
             const inputSeqNumEl = document.getElementById("input-seqnum");
             if (inputSeqNumEl) inputSeqNumEl.style.fontWeight = "";
             autoFillSequence();
@@ -968,6 +985,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const storedDigits = localStorage.getItem(SETTINGS_KEY_DIGITS);
         if (storedDigits !== null) {
             hasDigitsHistory = true; // #36
+            removeUnsetDigitOption();
         } else {
             hasDigitsHistory = false;
         }
