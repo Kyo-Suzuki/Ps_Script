@@ -213,7 +213,8 @@ async function doSaveAfterDialog() {
 
         // 履歴に記憶 (localStorage)
         try {
-            if (prefix && typeof prefix === "string" && prefix.trim() !== "") {
+            // #51: 接頭辞なし(空文字)も保存
+            if (typeof prefix === "string" && prefix !== undefined) {
                 const p = prefix.trim();
                 let prefixes = JSON.parse(localStorage.getItem(HISTORY_KEY_PREFIX) || "[]");
                 prefixes = prefixes.filter(item => String(item).trim() !== p);
@@ -231,8 +232,16 @@ async function doSaveAfterDialog() {
             }
 
             // #32 桁数と区切り文字も保存実行時に記録
-            if (digits) {
-                localStorage.setItem(SETTINGS_KEY_DIGITS, digits);
+            let digitsToSave = digits;
+            // #57 桁数が未設定(空)のときは、入力されている文字数から推定保存
+            if (!digitsToSave) {
+                const inputSeqNumEl = document.getElementById("input-seqnum");
+                if (inputSeqNumEl && /^\d+$/.test(inputSeqNumEl.value)) {
+                    digitsToSave = String(inputSeqNumEl.value.length);
+                }
+            }
+            if (digitsToSave) {
+                localStorage.setItem(SETTINGS_KEY_DIGITS, digitsToSave);
                 hasDigitsHistory = true; // #36
                 const inputSeqNumEl = document.getElementById("input-seqnum");
                 if (inputSeqNumEl) inputSeqNumEl.style.fontWeight = "";
@@ -303,6 +312,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 if (dropdownDigits && comps.seqNum !== "") {
                     dropdownDigits.value = String(comps.seqNum.length);
                 }
+                
+                // #58 ファイルリストの選択を解除
+                if (typeof selectedFileItemEl !== "undefined" && selectedFileItemEl) {
+                    selectedFileItemEl.classList.remove("selected");
+                    selectedFileItemEl = null;
+                }
+                if (typeof lastClickedItem !== "undefined") lastClickedItem = null;
+
                 autoFillSequence();
                 updatePreview();
             } catch (e) {
@@ -601,7 +618,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 dropdownPrefixHistory.innerHTML = '<option value="">(履歴なし)</option>';
                 prefixes.forEach(p => {
                     const opt = document.createElement("option");
-                    opt.value = opt.textContent = p;
+                    opt.value = p; // #51 空文字もvalueとしてセット
+                    opt.textContent = p === "" ? "(接頭辞なし)" : p;
                     dropdownPrefixHistory.appendChild(opt);
                 });
             }
@@ -660,6 +678,20 @@ document.addEventListener("DOMContentLoaded", () => {
             localStorage.removeItem("seqSave_lastFolderToken"); // #31対応
             localStorage.removeItem(ADDITIONAL_FOLDER_TOKEN_KEY); // #44対応
 
+            // #52 追加保存先のメモリとUIもクリア
+            window.currentAdditionalFolderEntry = null;
+            const checkAdditional = document.getElementById("check-additional");
+            const additionalFolderPath = document.getElementById("additional-folder-path");
+            const btnBrowseAdditional = document.getElementById("btn-browse-additional");
+            if (checkAdditional) checkAdditional.checked = false;
+            if (additionalFolderPath) { setFieldValue(additionalFolderPath, ""); additionalFolderPath.disabled = true; }
+            if (btnBrowseAdditional) btnBrowseAdditional.disabled = true;
+
+            // #52 桁数を未設定にする
+            hasDigitsHistory = false;
+            const dropdownDigits = document.getElementById("dropdown-digits");
+            if (dropdownDigits) dropdownDigits.value = "";
+
             // #31: メモリ上の状態とUIもリセット
             currentFolderEntry = null;
             if (folderPathInput) setFieldValue(folderPathInput, "");
@@ -674,7 +706,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             loadHistory();
             updateSyncButtonStatus(); // #36
-            app.showAlert("全ての設定と履歴を消去しました。");
+            // #56 showAlertを回避しカスタムダイアログで統一
+            await showConfirmDialog("全ての設定と履歴を消去しました。\n（はい を押して閉じる）");
         });
     }
 
@@ -750,7 +783,10 @@ document.addEventListener("DOMContentLoaded", () => {
             const rawVal = inputSeqNum.value;
             if (!hasDigitsHistory) {
                 if (rawVal === "" || !/^\d+$/.test(rawVal)) {
-                    setFieldValue(inputSeqNum, "0");
+                    // #54 空・無効入力: 桁数は変えず validateFields のみ
+                    validateFields();
+                    updatePreview();
+                    return;
                 } else {
                     const inputLen = rawVal.length;
                     if (inputLen >= 1 && inputLen <= 9 && dropdownDigits) {
@@ -927,7 +963,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else {
             hasDigitsHistory = false;
         }
-        let initialDigits = storedDigits || "4";
+        let initialDigits = storedDigits !== null ? storedDigits : ""; // #53 (未設定)
         const savedSep = localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_";
         if (dropdownSeparator) dropdownSeparator.value = savedSep;
 
@@ -956,7 +992,8 @@ document.addEventListener("DOMContentLoaded", () => {
                     initialGroup = comps.group; // #26
                     prefixInitialized = true;
 
-                    if (comps.seqNum !== "") {
+                    // #55 ガードの追加: docPath がある場合のみアクティブドキュメントの桁数を採用
+                    if (comps.seqNum !== "" && app.activeDocument.path) {
                         initialDigits = String(comps.seqNum.length);
                     }
                 } else {

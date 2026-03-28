@@ -126,6 +126,11 @@
             justify-content: flex-end;
             gap: 10px;
         }
+
+        /* #56: ネイティブダイアログの赤丸×ボタン等の不要な要素を非表示にする */
+        dialog::backdrop + button, dialog > button[type="cancel"], dialog > .uxp-host-close-button {
+            display: none !important;
+        }
     </style>
 </head>
 
@@ -214,6 +219,7 @@
                 <div class="row" style="margin-top: 5px; align-items: center;">
                     <sp-label>桁数:</sp-label>
                     <select id="dropdown-digits" class="dark-select" tabindex="-1" style="width: 80px;">
+                        <option value="">(未設定)</option>
                         <option value="1">1桁</option>
                         <option value="2">2桁</option>
                         <option value="3">3桁</option>
@@ -263,7 +269,7 @@
         <p id="confirm-msg" style="font-size: 13px; margin: 15px 0; line-height: 1.5; white-space: pre-wrap;"></p>
         <div style="display: flex; justify-content: flex-end; gap: 10px;">
             <sp-button id="btn-confirm-yes" variant="cta">はい</sp-button>
-            <sp-button id="btn-confirm-no" variant="secondary">いいえ</sp-button>
+            <sp-button id="btn-confirm-no" variant="secondary">キャンセル</sp-button>
         </div>
     </dialog>
 
