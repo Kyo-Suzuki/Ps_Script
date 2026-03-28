@@ -620,27 +620,31 @@ document.addEventListener("DOMContentLoaded", () => {
 
             // セレクトボックスの再構築
             if (dropdownPrefixHistory) {
-                dropdownPrefixHistory.innerHTML = '<option value="##NONE##" disabled hidden></option>';
+                // 初期オプションのvalueを独自文字列にすることで空文字履歴と衝突させない
+                dropdownPrefixHistory.innerHTML = '<option value="##NONE##">(履歴なし)</option>';
+                let hasHistory = false;
                 prefixes.forEach(p => {
+                    hasHistory = true;
                     const opt = document.createElement("option");
                     opt.value = p; // #51 空文字もvalueとしてセット
-                    // UXPの<select>コンポーネントにおける「-」化けバグを回避するため、視認できる文字列を入れる
                     opt.textContent = p === "" ? "(なし)" : p;
                     dropdownPrefixHistory.appendChild(opt);
                 });
-                if (prefixes.length === 0) {
-                    dropdownPrefixHistory.innerHTML = '<option value="##NONE##" disabled>(履歴なし)</option>';
+                if (hasHistory) {
+                    dropdownPrefixHistory.options[0].text = "(履歴から選択)";
                 }
             }
             if (dropdownGroupHistory) {
-                dropdownGroupHistory.innerHTML = '<option value="##NONE##" disabled hidden></option>';
+                dropdownGroupHistory.innerHTML = '<option value="##NONE##">(履歴なし)</option>';
+                let hasHistory = false;
                 groups.forEach(g => {
+                    hasHistory = true;
                     const opt = document.createElement("option");
                     opt.value = opt.textContent = g;
                     dropdownGroupHistory.appendChild(opt);
                 });
-                if (groups.length === 0) {
-                    dropdownGroupHistory.innerHTML = '<option value="##NONE##" disabled>(履歴なし)</option>';
+                if (hasHistory) {
+                    dropdownGroupHistory.options[0].text = "(履歴から選択)";
                 }
             }
         } catch (e) {
@@ -652,8 +656,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (dropdownPrefixHistory) {
         dropdownPrefixHistory.addEventListener("change", () => {
             const val = dropdownPrefixHistory.value;
-            if (val !== "##NONE##" && inputPrefix) {
-                setFieldValue(inputPrefix, val);
+            // プレースホルダーでない場合のみセット
+            if (val !== "##NONE##") {
+                if (inputPrefix) setFieldValue(inputPrefix, val);
                 autoFillSequence();
                 updatePreview();
             }
@@ -662,8 +667,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (dropdownGroupHistory) {
         dropdownGroupHistory.addEventListener("change", () => {
             const val = dropdownGroupHistory.value;
-            if (val !== "##NONE##" && inputGroup) {
-                setFieldValue(inputGroup, val);
+            // プレースホルダーでない場合のみセット
+            if (val !== "##NONE##") {
+                if (inputGroup) setFieldValue(inputGroup, val);
                 updatePreview();
             }
         });
