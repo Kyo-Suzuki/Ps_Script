@@ -274,6 +274,23 @@ function getSelectValue(el, defaultVal) {
     if (!el) return defaultVal || "";
     return el.value || defaultVal || "";
 }
+
+// UXP環境におけるネイティブ select の画面同期用 setter
+function setSelectValueForce(selectEl, val) {
+    if (!selectEl) return;
+    const strVal = String(val);
+    selectEl.value = strVal; // 内部値の設定
+    // 描画が遅延する場合やダイアログ非表示時でも確実に反映させるため DOM の selected 属性も変更
+    Array.from(selectEl.options).forEach(opt => {
+        if (opt.value === strVal) {
+            opt.setAttribute("selected", "selected");
+            opt.selected = true;
+        } else {
+            opt.removeAttribute("selected");
+            opt.selected = false;
+        }
+    });
+}
 // =====================================================================
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -714,7 +731,7 @@ document.addEventListener("DOMContentLoaded", () => {
                     unsetOpt.textContent = "(未設定)";
                     dropdownDigits.insertBefore(unsetOpt, dropdownDigits.firstChild);
                 }
-                dropdownDigits.value = "";
+                setSelectValueForce(dropdownDigits, "");
             }
 
             // #31: メモリ上の状態とUIもリセット
@@ -1000,7 +1017,7 @@ document.addEventListener("DOMContentLoaded", () => {
         }
         let initialDigits = storedDigits !== null ? storedDigits : ""; // #53 (未設定)
         const savedSep = localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_";
-        if (dropdownSeparator) dropdownSeparator.value = savedSep;
+        if (dropdownSeparator) setSelectValueForce(dropdownSeparator, savedSep);
 
         let initialPrefix = "";
         let initialGroup = ""; // #26
@@ -1125,7 +1142,7 @@ document.addEventListener("DOMContentLoaded", () => {
         if (inputGroup && initialGroup) setFieldValue(inputGroup, initialGroup); // #26
 
         // #8 判定した桁数をUIに反映
-        if (dropdownDigits) dropdownDigits.value = initialDigits;
+        if (dropdownDigits) setSelectValueForce(dropdownDigits, initialDigits);
 
         // 現在のフォルダが設定されている場合はリストを更新
         if (currentFolderEntry) {
@@ -1456,12 +1473,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
                     // #12 区切り文字を保存されている設定値に戻す
                     if (dropdownSeparator) {
-                        dropdownSeparator.value = localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_";
+                        setSelectValueForce(dropdownSeparator, localStorage.getItem(SETTINGS_KEY_SEPARATOR) || "_");
                     }
 
                     // #4 桁数ドロップダウンの更新
                     if (dropdownDigits && item.components.seqNum !== "") {
-                        dropdownDigits.value = String(item.components.seqNum.length);
+                        setSelectValueForce(dropdownDigits, String(item.components.seqNum.length));
                     }
 
                     // シングルクリック：その接頭辞における「次の最大連番」を算出してセット
@@ -1502,9 +1519,9 @@ document.addEventListener("DOMContentLoaded", () => {
                             if (idx > 0) {
                                 const sep = rawName.charAt(idx - 1);
                                 if (sep === "_" || sep === "-") {
-                                    dropdownSeparator.value = sep;
+                                    setSelectValueForce(dropdownSeparator, sep);
                                 } else {
-                                    dropdownSeparator.value = "none";
+                                    setSelectValueForce(dropdownSeparator, "none");
                                 }
                             }
                         }
