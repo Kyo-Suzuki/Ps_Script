@@ -731,6 +731,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
             loadHistory();
             updateSyncButtonStatus(); // #36
+            validateFields();      // 追加
+            updatePreview();       // 追加: 履歴消去後に即時画面更新 (#59)
             // #56 履歴消去完了のダイアログ自体を完全に削除（ユーザー要望）
         });
     }
@@ -913,8 +915,11 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (dropdownDigits) {
         dropdownDigits.addEventListener("change", () => {
+            const val = dropdownDigits.value;
+            if (val === "") return; // #53: (未設定)を選択した直後(初期状態)は何もしない
+
             // 手動変更時は保存 (#8)
-            localStorage.setItem(SETTINGS_KEY_DIGITS, dropdownDigits.value);
+            localStorage.setItem(SETTINGS_KEY_DIGITS, val);
             hasDigitsHistory = true; // #36
             removeUnsetDigitOption();
             const inputSeqNumEl = document.getElementById("input-seqnum");
