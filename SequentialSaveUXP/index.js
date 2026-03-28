@@ -2,22 +2,6 @@ const { entrypoints } = require("uxp");
 const { app } = require("photoshop");
 const psCore = require("photoshop").core;
 
-// =====================================================================
-// [追加：共通関数] Photoshop バージョン比較 (#29)
-// =====================================================================
-const isPhotoshopAtLeast = (major, minor) => {
-    try {
-        const photoshop = require("photoshop");
-        if (!photoshop || !photoshop.app || typeof photoshop.app.version !== "string") return false;
-        const version = photoshop.app.version.split(" ")[0]; // ビルド情報を除外
-        const vArr = version.split(".").map(s => parseInt(s, 10));
-        if (vArr[0] > major) return true;
-        if (vArr[0] === major && vArr[1] >= minor) return true;
-    } catch (e) {
-        console.error("Version Check Error:", e);
-    }
-    return false;
-};
 const { batchPlay, recordAction } = require("photoshop").action;
 const uxp = require("uxp");
 const fs = uxp.storage.localFileSystem;
@@ -253,7 +237,12 @@ async function doSaveAfterDialog() {
 
     } catch (e) {
         console.error("[SAVE] Error:", e);
-        app.showAlert("保存に失敗しました。\n" + e.message);
+        // ファイル名に '#' が含まれていた場合は専用メッセージを表示
+        if (fileName && fileName.includes("#")) {
+            app.showAlert("このバージョンではファイル名に#を含めることができません。");
+        } else {
+            app.showAlert("保存に失敗しました。\n" + e.message);
+        }
     }
 }
 
@@ -760,8 +749,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // ====== イベントリスナー ======
     function validateFields() {
-        // Photoshop 26.8以上であれば '#' を正式な文字として扱う (#29)
-        const invalidChars = isPhotoshopAtLeast(26, 8) ? /[\/\\:*?"<>|]/ : /[#\/\\:*?"<>|]/;
+        // '#' はPhotoshopバージョン不問でバリデーションを許可とする (#29廃止)
+        const invalidChars = /[\/\\:*?"<>|]/;
         let allValid = true;
 
         [inputPrefix, inputSeqNum, inputGroup, inputBranch].forEach(el => {
@@ -979,21 +968,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // 再表示時などに外部から初期化するための関数をグローバルに登録
     window.triggerInitialSetup = async () => {
-        // Photoshop バージョンチェックのデバッグ用出力 (#29, #38)
-        let psVersion = "(unknown)";
-        try {
-            await psCore.executeAsModal(async () => {
-                const photoshop = require("photoshop");
-                if (photoshop && photoshop.app && typeof photoshop.app.version === "string") {
-                    psVersion = photoshop.app.version;
-                }
-            }, { commandName: "Get Version" });
-        } catch (e) {
-            console.warn("[DEBUG] Version acquisition failed:", e);
-        }
-        const hashSupported = isPhotoshopAtLeast(26, 8);
-        console.log(`[DEBUG] Photoshop Version: ${psVersion}, Hash(#) support: ${hashSupported}`);
-
         // [ADD] 入力欄を消去 (#13)
         // 一旦空にしてから、適切な初期値を割り当てる
         if (inputPrefix) setFieldValue(inputPrefix, "");
