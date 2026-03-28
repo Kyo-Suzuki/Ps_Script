@@ -624,7 +624,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 prefixes.forEach(p => {
                     const opt = document.createElement("option");
                     opt.value = p; // #51 空文字もvalueとしてセット
-                    opt.textContent = p === "" ? '""' : p;
+                    // UXPの<select>コンポーネントにおける「-」化けバグを回避するため、視認できる文字列を入れる
+                    opt.textContent = p === "" ? "(なし)" : p;
                     dropdownPrefixHistory.appendChild(opt);
                 });
                 if (prefixes.length === 0) {
