@@ -726,8 +726,12 @@ document.addEventListener("DOMContentLoaded", () => {
             if (inputBranch) setFieldValue(inputBranch, "");
             const fileListEl = document.getElementById("file-list");
             if (fileListEl) fileListEl.innerHTML = "";
-            selectedFileItemEl = null;
             lastClickedItem = null;
+            cachedProcessedFiles = []; // メモリ内キャッシュもリセット
+            const textTotalCount = document.getElementById("text-total-count");
+            const textPrefixCount = document.getElementById("text-prefix-count");
+            if (textTotalCount) textTotalCount.textContent = "総ファイル数: 0";
+            if (textPrefixCount) textPrefixCount.textContent = "同一接頭辞ファイル数: 0";
 
             loadHistory();
             updateSyncButtonStatus(); // #36
