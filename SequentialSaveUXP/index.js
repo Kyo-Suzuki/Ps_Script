@@ -519,8 +519,13 @@ document.addEventListener("DOMContentLoaded", () => {
 
     // ====== 桁数取得（ネイティブselect） ======
     const getDigits = () => {
-        const val = parseInt(getSelectValue(dropdownDigits, "4"), 10);
-        return isNaN(val) ? 4 : val;
+        const val = parseInt(getSelectValue(dropdownDigits, ""), 10);
+        if (!isNaN(val)) return val;
+        // 未設定の場合、現在入力されている連番文字数（空なら1）に準拠
+        if (inputSeqNum && inputSeqNum.value !== "") {
+            return inputSeqNum.value.length;
+        }
+        return 1;
     };
 
     // ====== プレビュー更新 ======
@@ -615,21 +620,27 @@ document.addEventListener("DOMContentLoaded", () => {
 
             // セレクトボックスの再構築
             if (dropdownPrefixHistory) {
-                dropdownPrefixHistory.innerHTML = '<option value="">(履歴なし)</option>';
+                dropdownPrefixHistory.innerHTML = '<option value="##NONE##" disabled hidden></option>';
                 prefixes.forEach(p => {
                     const opt = document.createElement("option");
                     opt.value = p; // #51 空文字もvalueとしてセット
-                    opt.textContent = p === "" ? "(接頭辞なし)" : p;
+                    opt.textContent = p === "" ? '""' : p;
                     dropdownPrefixHistory.appendChild(opt);
                 });
+                if (prefixes.length === 0) {
+                    dropdownPrefixHistory.innerHTML = '<option value="##NONE##" disabled>(履歴なし)</option>';
+                }
             }
             if (dropdownGroupHistory) {
-                dropdownGroupHistory.innerHTML = '<option value="">(履歴なし)</option>';
+                dropdownGroupHistory.innerHTML = '<option value="##NONE##" disabled hidden></option>';
                 groups.forEach(g => {
                     const opt = document.createElement("option");
                     opt.value = opt.textContent = g;
                     dropdownGroupHistory.appendChild(opt);
                 });
+                if (groups.length === 0) {
+                    dropdownGroupHistory.innerHTML = '<option value="##NONE##" disabled>(履歴なし)</option>';
+                }
             }
         } catch (e) {
             console.error("履歴の読み込みエラー", e);
@@ -640,7 +651,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (dropdownPrefixHistory) {
         dropdownPrefixHistory.addEventListener("change", () => {
             const val = dropdownPrefixHistory.value;
-            if (val && inputPrefix) {
+            if (val !== "##NONE##" && inputPrefix) {
                 setFieldValue(inputPrefix, val);
                 autoFillSequence();
                 updatePreview();
@@ -650,16 +661,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (dropdownGroupHistory) {
         dropdownGroupHistory.addEventListener("change", () => {
             const val = dropdownGroupHistory.value;
-            if (val && inputGroup) {
-                setFieldValue(inputGroup, val);
-                updatePreview();
-            }
-        });
-    }
-    if (dropdownGroupHistory) {
-        dropdownGroupHistory.addEventListener("change", () => {
-            const val = getSelectValue(dropdownGroupHistory, "");
-            if (val && inputGroup) {
+            if (val !== "##NONE##" && inputGroup) {
                 setFieldValue(inputGroup, val);
                 updatePreview();
             }
@@ -706,8 +708,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
             loadHistory();
             updateSyncButtonStatus(); // #36
-            // #56 showAlertを回避しカスタムダイアログで統一
-            await showConfirmDialog("全ての設定と履歴を消去しました。\n（はい を押して閉じる）");
+            // #56 履歴消去完了のダイアログ自体を完全に削除（ユーザー要望）
         });
     }
 
