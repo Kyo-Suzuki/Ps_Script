@@ -634,30 +634,45 @@ document.addEventListener("DOMContentLoaded", () => {
             // セレクトボックスの再構築
             if (dropdownPrefixHistory) {
                 // 初期オプションのvalueを独自文字列にすることで空文字履歴と衝突させない
-                dropdownPrefixHistory.innerHTML = '<option value="##NONE##">(履歴なし)</option>';
+                while (dropdownPrefixHistory.firstChild) {
+                    dropdownPrefixHistory.removeChild(dropdownPrefixHistory.firstChild);
+                }
+                const pOpt = document.createElement("option");
+                pOpt.value = "##NONE##";
+                pOpt.textContent = "(履歴なし)";
+                dropdownPrefixHistory.appendChild(pOpt);
+
                 let hasHistory = false;
                 prefixes.forEach(p => {
                     hasHistory = true;
                     const opt = document.createElement("option");
                     opt.value = p; // #51 空文字もvalueとしてセット
-                    opt.textContent = p === "" ? "(なし)" : p;
+                    opt.textContent = p === "" ? "(なし)" : String(p);
                     dropdownPrefixHistory.appendChild(opt);
                 });
                 if (hasHistory) {
-                    dropdownPrefixHistory.options[0].text = "(履歴から選択)";
+                    dropdownPrefixHistory.options[0].textContent = "(履歴から選択)";
                 }
             }
             if (dropdownGroupHistory) {
-                dropdownGroupHistory.innerHTML = '<option value="##NONE##">(履歴なし)</option>';
+                while (dropdownGroupHistory.firstChild) {
+                    dropdownGroupHistory.removeChild(dropdownGroupHistory.firstChild);
+                }
+                const gOpt = document.createElement("option");
+                gOpt.value = "##NONE##";
+                gOpt.textContent = "(履歴なし)";
+                dropdownGroupHistory.appendChild(gOpt);
+
                 let hasHistory = false;
                 groups.forEach(g => {
                     hasHistory = true;
                     const opt = document.createElement("option");
-                    opt.value = opt.textContent = g;
+                    opt.value = String(g);
+                    opt.textContent = String(g);
                     dropdownGroupHistory.appendChild(opt);
                 });
                 if (hasHistory) {
-                    dropdownGroupHistory.options[0].text = "(履歴から選択)";
+                    dropdownGroupHistory.options[0].textContent = "(履歴から選択)";
                 }
             }
         } catch (e) {
