@@ -16,6 +16,7 @@ const SETTINGS_KEY_SEPARATOR = "seqSave_settings_separator";
 const SETTINGS_KEY_DIGITS = "seqSave_settings_digits";
 const LAST_FOLDER_TOKEN_KEY = "seqSave_lastFolderToken";
 const ADDITIONAL_FOLDER_TOKEN_KEY = "seqSave_additionalFolderToken"; // #44
+const SETTINGS_KEY_ADDITIONAL_ENABLED = "seqSave_settings_additionalEnabled";
 
 // =====================================================================
 // [確定レシピ] UXP エントリーポイントのセットアップ
@@ -712,8 +713,9 @@ document.addEventListener("DOMContentLoaded", () => {
             localStorage.removeItem(SETTINGS_KEY_SEPARATOR);
             localStorage.removeItem(SETTINGS_KEY_DIGITS);
             localStorage.removeItem("seqSave_lastFolder"); // #7フォールバック用
-            localStorage.removeItem("seqSave_lastFolderToken"); // #31対応
+            localStorage.removeItem(LAST_FOLDER_TOKEN_KEY); // #31対応
             localStorage.removeItem(ADDITIONAL_FOLDER_TOKEN_KEY); // #44対応
+            localStorage.removeItem(SETTINGS_KEY_ADDITIONAL_ENABLED);
 
             // #52 追加保存先のメモリとUIもクリア
             window.currentAdditionalFolderEntry = null;
@@ -1078,11 +1080,14 @@ document.addEventListener("DOMContentLoaded", () => {
                     window.currentAdditionalFolderEntry = addFolder;
                     const additionalFolderPath = document.getElementById("additional-folder-path");
                     if (additionalFolderPath) setFieldValue(additionalFolderPath, addFolder.nativePath);
+                    
+                    // #永続化された有効/無効状態を適用
+                    const isEnabled = localStorage.getItem(SETTINGS_KEY_ADDITIONAL_ENABLED) !== "false";
                     const checkAdditional = document.getElementById("check-additional");
-                    if (checkAdditional) checkAdditional.checked = true;
-                    if (additionalFolderPath) additionalFolderPath.disabled = false;
+                    if (checkAdditional) checkAdditional.checked = isEnabled;
+                    if (additionalFolderPath) additionalFolderPath.disabled = !isEnabled;
                     const btnBrowseAdditional = document.getElementById("btn-browse-additional");
-                    if (btnBrowseAdditional) btnBrowseAdditional.disabled = false;
+                    if (btnBrowseAdditional) btnBrowseAdditional.disabled = !isEnabled;
                 }
             }
         } catch (e) {
@@ -1167,6 +1172,8 @@ document.addEventListener("DOMContentLoaded", () => {
             const isChecked = checkAdditional.checked;
             if (additionalFolderPath) additionalFolderPath.disabled = !isChecked;
             if (btnBrowseAdditional) btnBrowseAdditional.disabled = !isChecked;
+            // 状態を保存
+            localStorage.setItem(SETTINGS_KEY_ADDITIONAL_ENABLED, isChecked);
         });
     }
     if (btnBrowseAdditional) {
@@ -1184,6 +1191,13 @@ document.addEventListener("DOMContentLoaded", () => {
                 try {
                     const addToken = await fs.createPersistentToken(folder);
                     localStorage.setItem(ADDITIONAL_FOLDER_TOKEN_KEY, addToken);
+                    // フォルダ選択時は自動的にチェックを有効にする
+                    if (checkAdditional) {
+                        checkAdditional.checked = true;
+                        localStorage.setItem(SETTINGS_KEY_ADDITIONAL_ENABLED, "true");
+                        if (additionalFolderPath) additionalFolderPath.disabled = false;
+                        if (btnBrowseAdditional) btnBrowseAdditional.disabled = false;
+                    }
                 } catch (e) {
                     console.warn("[ADDITIONAL] Token persistence failed:", e);
                 }
